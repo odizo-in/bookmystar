@@ -4,8 +4,6 @@ import {
   ShieldCheck,
   Lock,
   Mail,
-  Key,
-  ArrowRight,
   AlertTriangle,
   Eye,
   EyeOff,
@@ -65,9 +63,6 @@ export const AdminLoginPage: React.FC = () => {
 
             <div>
               <h2 className="text-2xl font-black text-slate-900">Operations Command</h2>
-              <p className="text-xs text-slate-500 mt-1 font-medium">
-                Restricted Access • Authorized Administrative Personnel Only
-              </p>
             </div>
           </div>
 
@@ -120,15 +115,6 @@ export const AdminLoginPage: React.FC = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
-
-            {/* Security Indicator */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Key className="w-3.5 h-3.5 text-brand-600" />
-                <span>2FA Session Authentication: Active</span>
-              </span>
-              <span className="font-mono text-emerald-600 font-bold">SHA-256</span>
             </div>
 
             <button

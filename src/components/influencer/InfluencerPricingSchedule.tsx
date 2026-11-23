@@ -762,7 +762,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
     <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-800">
 
       {/* ================= 2. CLEAN HEADER ================= */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm ring-1 ring-slate-900/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Availability
@@ -843,7 +843,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
       )}
 
       {/* ================= 3. CALENDAR TOOLBAR ================= */}
-      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-sm ring-1 ring-slate-900/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left: Navigation and Date Range */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-slate-50 rounded-xl border border-slate-200 p-0.5">
@@ -931,12 +931,12 @@ export const InfluencerPricingSchedule: React.FC = () => {
 
       {/* ================= 4. WEEKLY CALENDAR TIME GRID / MONTH VIEW ================= */}
       {viewMode === 'week' ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm ring-1 ring-slate-900/5 overflow-hidden">
 
           {/* 7-Column Header */}
-          <div className="grid grid-cols-[64px_repeat(7,1fr)] border-b border-slate-200/80 bg-slate-50/70 select-none">
+          <div className="grid grid-cols-[64px_repeat(7,1fr)] border-b border-slate-200 bg-slate-50/80 select-none">
             {/* Top-left Timezone Corner */}
-            <div className="p-3 border-r border-slate-200/80 flex items-center justify-center text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <div className="p-3 border-r border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100/50">
               IST
             </div>
 
@@ -948,7 +948,11 @@ export const InfluencerPricingSchedule: React.FC = () => {
               return (
                 <div
                   key={col.dateStr}
-                  className={`p-3 border-r border-slate-200/80 last:border-r-0 transition-colors ${isEnabled ? 'bg-white' : 'bg-slate-50/60'
+                  className={`p-3 border-r border-slate-200 last:border-r-0 transition-colors ${col.isToday
+                    ? 'bg-orange-50/40 ring-1 ring-orange-300/40'
+                    : isEnabled
+                      ? 'bg-white'
+                      : 'bg-slate-50/70'
                     }`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
@@ -994,7 +998,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
             >
 
               {/* Left Column: Hourly Labels */}
-              <div className="border-r border-slate-200/80 bg-slate-50/40 relative">
+              <div className="border-r border-slate-200 bg-slate-50/50 relative">
                 {GRID_HOURS.map((hr, idx) => (
                   <div
                     key={hr}
@@ -1017,14 +1021,15 @@ export const InfluencerPricingSchedule: React.FC = () => {
                   <div
                     key={col.dateStr}
                     onClick={(e) => isEnabled && handleGridSlotClick(dayIdx, e)}
-                    className={`relative border-r border-slate-200/80 last:border-r-0 transition-colors ${isEnabled ? 'cursor-cell hover:bg-slate-50/20' : 'bg-slate-100/50 cursor-not-allowed'
+                    className={`relative border-r border-slate-200 last:border-r-0 transition-colors ${col.isToday ? 'bg-orange-50/[0.08]' : ''
+                      } ${isEnabled ? 'cursor-cell hover:bg-slate-50/20' : 'bg-slate-100/60 cursor-not-allowed'
                       }`}
                   >
                     {/* Horizontal Hour Dividing Lines */}
                     {GRID_HOURS.map((_, hIdx) => (
                       <div
                         key={hIdx}
-                        className="absolute inset-x-0 border-b border-slate-100 pointer-events-none"
+                        className="absolute inset-x-0 border-b border-slate-200/60 pointer-events-none"
                         style={{ top: `${hIdx * HOUR_ROW_HEIGHT}px` }}
                       />
                     ))}
@@ -1145,7 +1150,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
         </div>
       ) : (
         /* ================= MONTH VIEW ================= */
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm ring-1 ring-slate-900/5 p-5 space-y-3">
           <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 mb-1">
             <span>Mon</span>
             <span>Tue</span>
@@ -1170,9 +1175,9 @@ export const InfluencerPricingSchedule: React.FC = () => {
                 <div
                   key={cell.dateStr}
                   className={`min-h-[72px] p-2 rounded-xl border flex flex-col justify-between transition-colors ${cell.dateStr === todayStr
-                    ? 'border-[#F97316] bg-orange-50/20 shadow-2xs'
+                    ? 'border-[#F97316] bg-orange-50/30 shadow-xs ring-1 ring-orange-400/20'
                     : cell.isCurrentMonth
-                      ? 'border-slate-200/80 bg-white'
+                      ? 'border-slate-200 bg-white hover:border-slate-300'
                       : 'border-slate-100 bg-slate-50/40 text-slate-400'
                     }`}
                 >
@@ -1214,7 +1219,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
       )}
 
       {/* ================= 7. SPECIFIC DATES (COLLAPSIBLE) ================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm ring-1 ring-slate-900/5 overflow-hidden transition-all hover:border-slate-300">
 
         {/* Collapsible Header */}
         <div
@@ -1222,7 +1227,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
           className="p-5 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-slate-50/50 transition-colors"
         >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
               <CalendarIcon className="w-4 h-4 text-slate-700" />
             </div>
             <div>
@@ -1261,7 +1266,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
 
         {/* Collapsed / Expanded Content */}
         {specificDatesOpen && (
-          <div className="p-5 border-t border-slate-100 space-y-3 bg-slate-50/30">
+          <div className="p-5 border-t border-slate-200/80 space-y-3 bg-slate-50/30">
             {allDateOverrides.length === 0 ? (
               <div className="text-center py-6 bg-white rounded-xl border border-dashed border-slate-200 p-4 space-y-2">
                 <p className="text-xs text-slate-500">
@@ -1289,7 +1294,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
                   return (
                     <div
                       key={override.date}
-                      className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-3"
+                      className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all flex items-center justify-between gap-3"
                     >
                       <div>
                         <div className="text-xs font-bold text-slate-900">
@@ -1329,7 +1334,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
       </div>
 
       {/* ================= 8. BOOKING PREFERENCES (COLLAPSIBLE) ================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm ring-1 ring-slate-900/5 overflow-hidden transition-all hover:border-slate-300">
 
         {/* Collapsible Header */}
         <div
@@ -1337,7 +1342,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
           className="p-5 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-slate-50/50 transition-colors"
         >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
               <Sliders className="w-4 h-4 text-slate-700" />
             </div>
             <div>
@@ -1362,11 +1367,11 @@ export const InfluencerPricingSchedule: React.FC = () => {
 
         {/* Collapsed / Expanded Content */}
         {preferencesOpen && (
-          <div className="p-5 border-t border-slate-100 bg-slate-50/30 space-y-4">
+          <div className="p-5 border-t border-slate-200/80 bg-slate-50/30 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
               {/* Minimum Advance Booking Notice */}
-              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200/80">
+              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all">
                 <label className="text-xs font-semibold text-slate-900 block">
                   Minimum advance booking notice
                 </label>
@@ -1388,7 +1393,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
               </div>
 
               {/* Buffer Between Calls */}
-              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200/80">
+              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all">
                 <label className="text-xs font-semibold text-slate-900 block">
                   Buffer between calls
                 </label>
@@ -1409,7 +1414,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
               </div>
 
               {/* Timezone */}
-              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200/80">
+              <div className="space-y-1.5 bg-white p-4 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all">
                 <label className="text-xs font-semibold text-slate-900 block">
                   Timezone
                 </label>
