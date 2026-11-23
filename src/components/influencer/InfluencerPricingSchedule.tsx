@@ -386,7 +386,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
     return generateMonthDays(currentMonthDate.getFullYear(), currentMonthDate.getMonth());
   }, [currentMonthDate]);
 
-  // Modal ESC & Body Lock Listener
+  // Modal ESC Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -396,14 +396,8 @@ export const InfluencerPricingSchedule: React.FC = () => {
         if (editingBlock !== null) setEditingBlock(null);
       }
     };
-    if (copyModalDayIndex !== null || showAddOverrideModal || showClashConfirmModal || editingBlock !== null) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = '';
-    }
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [copyModalDayIndex, showAddOverrideModal, showClashConfirmModal, editingBlock]);
@@ -1448,12 +1442,12 @@ export const InfluencerPricingSchedule: React.FC = () => {
       {/* ================= MODAL: EDIT TIME BLOCK POPOVER ================= */}
       {editingBlock && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-2xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditingBlock(null);
           }}
         >
-          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200/90 shadow-2xl ring-1 ring-slate-900/10 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
                 Edit {ALL_DAYS[editingBlock.dayIdx].day} Slot
@@ -1544,12 +1538,12 @@ export const InfluencerPricingSchedule: React.FC = () => {
       {/* ================= MODAL: COPY SCHEDULE ================= */}
       {copyModalDayIndex !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-2xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setCopyModalDayIndex(null);
           }}
         >
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-2xl ring-1 ring-slate-900/10 p-6 space-y-4">
 
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1672,12 +1666,12 @@ export const InfluencerPricingSchedule: React.FC = () => {
       {/* ================= MODAL: ADD SPECIFIC DATE EXCEPTION ================= */}
       {showAddOverrideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-2xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddOverrideModal(false);
           }}
         >
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/90 shadow-2xl ring-1 ring-slate-900/10 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900">
                 Add Date Exception
@@ -1832,7 +1826,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
       {/* ================= MODAL: CLASH CONFIRMATION ================= */}
       {showClashConfirmModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-2xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowClashConfirmModal(false);
           }}
