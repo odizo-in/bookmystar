@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:push": "prisma db push",
     "prisma:seed": "ts-node prisma/seed.ts",
+    "db:seed": "mongosh \"mongodb://localhost:27017/bookmystar\" --file prisma/seedMongo.js",
     "prisma:studio": "prisma studio",
     "test": "node -e \"console.log('Testing suite ready')\""
   },
