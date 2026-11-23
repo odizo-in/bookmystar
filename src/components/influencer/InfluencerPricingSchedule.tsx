@@ -759,7 +759,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 pb-28 max-w-7xl mx-auto font-sans text-slate-800">
+    <div className="space-y-6 pb-12 max-w-7xl mx-auto font-sans text-slate-800">
 
       {/* ================= 2. CLEAN HEADER ================= */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1427,58 +1427,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
 
       </div>
 
-      {/* ================= 9. STICKY FOOTER ACTION BAR ================= */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 p-4 shadow-lg lg:pl-76">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs">
-            {isDirty ? (
-              <span className="text-amber-700 font-semibold flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                Unsaved changes made to your availability calendar
-              </span>
-            ) : (
-              <span className="text-slate-500 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                All schedule changes are saved and synchronized
-              </span>
-            )}
-          </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={!isDirty || isSaving}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!isDirty || isSaving}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-sm ${isDirty
-                ? 'bg-[#F97316] hover:bg-orange-600 active:scale-[0.98] text-white shadow-orange-500/25 cursor-pointer'
-                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                }`}
-            >
-              {isSaving ? (
-                <>
-                  <Clock className="w-4 h-4 animate-spin" />
-                  <span>Saving Changes...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Save Changes</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* ================= MODAL: EDIT TIME BLOCK POPOVER ================= */}
       {editingBlock && (
