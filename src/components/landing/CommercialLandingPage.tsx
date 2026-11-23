@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Category, CallType, InfluencerProfile } from '../../types';
 import {
@@ -96,6 +96,31 @@ export const CommercialLandingPage: React.FC = () => {
   // Forgot Password Modal
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
+
+  // Lock background screen scroll whenever Sign In / Auth modal or Forgot modal is open
+  useEffect(() => {
+    if (isAuthModalOpen || showForgotModal) {
+      const originalBodyOverflow = document.body.style.overflow;
+      const originalHtmlOverflow = document.documentElement.style.overflow;
+
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setIsAuthModalOpen(false);
+          setShowForgotModal(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+
+      return () => {
+        document.body.style.overflow = originalBodyOverflow;
+        document.documentElement.style.overflow = originalHtmlOverflow;
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [isAuthModalOpen, showForgotModal]);
 
   // FAQ Accordion State
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
@@ -743,20 +768,23 @@ export const CommercialLandingPage: React.FC = () => {
 
       {/* 11. AUTHENTICATION MODAL (With Role Switch: User Sign In vs Influencer Sign In) */}
       {isAuthModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-7 sm:p-8 relative overflow-hidden transition-all max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn">
+          {/* Transparent Backdrop to close on click outside */}
+          <div
+            className="fixed inset-0 bg-transparent"
+            onClick={() => setIsAuthModalOpen(false)}
+          />
+
+          <div className="relative z-10 w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-7 sm:p-8 overflow-hidden transition-all max-h-[92vh] overflow-y-auto">
 
             {/* Close Button */}
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(false)}
-              className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors z-20 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
-
-            {/* Subtle Gradient Blob */}
-            <div className="absolute top-0 right-0 -mr-10 -mt-10 w-44 h-44 bg-gradient-to-br from-brand-100 to-amber-100 rounded-full blur-2xl opacity-60 pointer-events-none" />
 
             {/* Modal Header */}
             <div className="relative z-10 mb-6">
@@ -1076,8 +1104,13 @@ export const CommercialLandingPage: React.FC = () => {
 
       {/* 12. FORGOT PASSWORD MODAL */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
-          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 space-y-4 shadow-soft-lg">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn">
+          {/* Transparent Backdrop to close on click outside */}
+          <div
+            className="fixed inset-0 bg-transparent"
+            onClick={() => setShowForgotModal(false)}
+          />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-orange-50 text-brand-600 flex items-center justify-center">
