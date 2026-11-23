@@ -1,0 +1,33 @@
+import { Router } from 'express';
+import authRoutes from './auth.routes';
+import marketplaceRoutes from './marketplace.routes';
+import creatorRoutes from './creator.routes';
+import bookingRoutes from './booking.routes';
+import paymentRoutes from './payment.routes';
+import payoutRoutes from './payout.routes';
+import callRoutes from './call.routes';
+import grievanceRoutes from './grievance.routes';
+import adminRoutes from './admin.routes';
+
+const router = Router();
+
+router.use('/auth', authRoutes);
+router.use('/marketplace', marketplaceRoutes);
+router.use('/creator', creatorRoutes);
+router.use('/bookings', bookingRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/payouts', payoutRoutes);
+router.use('/calls', callRoutes);
+router.use('/grievances', grievanceRoutes);
+router.use('/admin', adminRoutes);
+
+// Health check endpoint
+router.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'healthy',
+    service: 'BookMyStar API Engine',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+export default router;

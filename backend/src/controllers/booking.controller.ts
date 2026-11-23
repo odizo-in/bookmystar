@@ -1,0 +1,113 @@
+import { Request, Response, NextFunction } from 'express';
+import { bookingService } from '../services/booking.service';
+
+export class BookingController {
+  async lockSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const fanId = req.user?.profileId;
+      if (!fanId) {
+        res.status(403).json({ success: false, message: 'Fan profile required to lock slots.' });
+        return;
+      }
+
+      const { creatorId, scheduledDate, scheduledTime } = req.body;
+      const result = await bookingService.lockSlot({
+        creatorId,
+        scheduledDate,
+        scheduledTime,
+        fanId,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Slot locked for 10 minutes.',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async releaseSlot(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const fanId = req.user?.profileId;
+      if (!fanId) {
+        res.status(403).json({ success: false, message: 'Unauthorized' });
+        return;
+      }
+
+      const { creatorId, scheduledDate, scheduledTime } = req.body;
+      await bookingService.releaseSlotLock(creatorId, scheduledDate, scheduledTime, fanId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Slot lock released.',
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async calculatePrice(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { creatorId, callType, durationMinutes } = req.query;
+      const financials = await bookingService.calculatePrice(
+        creatorId as string,
+        (callType as any) || 'VIDEO',
+        parseInt((durationMinutes as string) || '15', 10)
+      );
+
+      res.status(200).json({
+        success: true,
+        data: financials,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const fanId = req.user?.profileId;
+      if (!fanId) {
+        res.status(403).json({ success: false, message: 'Only registered fans can book calls.' });
+        return;
+      }
+
+      const result = await bookingService.createBooking({
+        fanId,
+        ...req.body,
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Booking created and payment initiated.',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getMyBookings(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const profileId = req.user?.profileId;
+      if (!profileId) {
+        res.status(401).json({ success: false, message: 'Unauthorized' });
+        return;
+      }
+
+      if (req.user?.role === 'FAN') {
+        const bookings = await bookingService.getFanBookings(profileId);
+        res.status(200).json({ success: true, data: bookings });
+      } else {
+        const bookings = await bookingService.getCreatorBookings(profileId);
+        res.status(200).json({ success: true, data: bookings });
+      }
+    } catch (error) {
+      next(error);
+    }
+  }
+}
+
+export const bookingController = new BookingController();

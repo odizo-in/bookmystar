@@ -1,0 +1,493 @@
+// BookMyStar Prisma Database Schema
+// Database: MongoDB (Atlas & Compass compatible) with native ObjectIds, relations, and indexes
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FAN
+  CREATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CallType {
+  VIDEO
+  VOICE
+}
+
+enum BookingStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  RESCHEDULED
+}
+
+enum PaymentStatus {
+  PAID
+  HELD
+  REFUNDED
+  FAILED
+}
+
+enum EscrowStatus {
+  HELD
+  DISBURSED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+enum GrievancePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum GrievanceStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+model User {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  email         String      @unique
+  phone         String?     @unique
+  passwordHash  String
+  role          Role        @default(FAN)
+  status        UserStatus  @default(ACTIVE)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // 1-to-1 Profiles
+  fanProfile     FanProfile?
+  creatorProfile CreatorProfile?
+
+  // Relations
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  grievancesCreated  Grievance[]       @relation("SubmitterGrievances")
+  grievanceMessages  GrievanceMessage[]
+}
+
+model FanProfile {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String    @unique @db.ObjectId
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  avatar         String?
+  bio            String?
+  totalSpent     Float     @default(0.0)
+  bookingsCount  Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Bookings made by this fan
+  bookings       Booking[]
+  reviews        Review[]
+  invoices       Invoice[]
+}
+
+model CreatorProfile {
+  id                 String              @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String              @unique @db.ObjectId
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name               String
+  handle             String              @unique
+  avatar             String?
+  bio                String?
+  category           String              @default("General")
+  isVerified         Boolean             @default(false)
+  verificationStatus VerificationStatus  @default(NOT_SUBMITTED)
+  totalEarnings      Float               @default(0.0)
+  rating             Float               @default(5.0)
+  reviewCount        Int                 @default(0)
+  dob                String?
+  age                Int?
+  idDocName          String?
+  idDocUrl           String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  // Relations
+  socialLinks        CreatorSocialLinks?
+  media              CreatorMedia[]
+  kycRecord          CreatorKYC?
+  callPricing        CallPricing?
+  availability       CreatorAvailability[]
+  availabilityExceptions AvailabilityException[]
+  bookings           Booking[]
+  wallet             CreatorWallet?
+  payoutRequests     PayoutRequest[]
+  reviews            Review[]
+  invoices           Invoice[]
+  escrowTransactions EscrowTransaction[]
+}
+
+model CreatorSocialLinks {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId   String         @unique @db.ObjectId
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  instagram   String?
+  youtube     String?
+  twitter     String?
+  linkedin    String?
+}
+
+model CreatorMedia {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId   String         @db.ObjectId
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  type        MediaType      @default(IMAGE)
+  url         String
+  title       String?
+  description String?
+  uploadedAt  DateTime       @default(now())
+}
+
+model CreatorKYC {
+  id               String             @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId        String             @unique @db.ObjectId
+  creator          CreatorProfile     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  idDocType        String             // AADHAAR, PAN, PASSPORT
+  idDocUrl         String
+  idDocName        String
+  status           VerificationStatus @default(PENDING)
+  rejectionReason  String?
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  submittedAt      DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+model Category {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String   @unique
+  slug         String   @unique
+  icon         String?
+  description  String?
+  creatorCount Int      @default(0)
+  createdAt    DateTime @default(now())
+}
+
+model CallPricing {
+  id           String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId    String         @unique @db.ObjectId
+  creator      CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  video10      Int            @default(499)
+  video15      Int            @default(699)
+  video30      Int            @default(1199)
+  video60      Int            @default(2199)
+  voice10      Int            @default(299)
+  voice15      Int            @default(399)
+  voice30      Int            @default(699)
+  voice60      Int            @default(1299)
+  videoEnabled Boolean        @default(true)
+  voiceEnabled Boolean        @default(true)
+  updatedAt    DateTime       @updatedAt
+}
+
+model CreatorAvailability {
+  id             String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId      String         @db.ObjectId
+  creator        CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  dayOfWeek      Int            // 0=Sun, 1=Mon, ..., 6=Sat
+  startTime      String         // "09:00"
+  endTime        String         // "18:00"
+  isActive       Boolean        @default(true)
+  maxAdvanceDays Int            @default(30)
+}
+
+model AvailabilityException {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId       String         @db.ObjectId
+  creator         CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  date            String         // "YYYY-MM-DD"
+  isBlackout      Boolean        @default(false)
+  customStartTime String?
+  customEndTime   String?
+}
+
+model Booking {
+  id               String         @id @default(auto()) @map("_id") @db.ObjectId
+  bookingRef       String         @unique // BMS-XXXXX
+  fanId            String         @db.ObjectId
+  fan              FanProfile     @relation(fields: [fanId], references: [id])
+  creatorId        String         @db.ObjectId
+  creator          CreatorProfile @relation(fields: [creatorId], references: [id])
+  callType         CallType       @default(VIDEO)
+  durationMinutes  Int            @default(15)
+  scheduledDate    String         // "YYYY-MM-DD"
+  scheduledTime    String         // "HH:MM"
+  amount           Float
+  gstAmount        Float          @default(0.0)
+  commissionAmount Float          @default(0.0)
+  creatorEarnings  Float          @default(0.0)
+  bookingStatus    BookingStatus  @default(CONFIRMED)
+  paymentStatus    PaymentStatus  @default(PAID)
+  paymentMethod    String         @default("upi")
+  transactionId    String?
+  meetingLink      String?
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  payment          Payment?
+  escrow           EscrowTransaction?
+  invoice          Invoice?
+  review           Review?
+  callSession      CallSession?
+  grievances       Grievance[]
+}
+
+model BookingSlotLock {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId      String
+  date           String   // "YYYY-MM-DD"
+  timeSlot       String   // "HH:MM"
+  lockedByFanId  String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([creatorId, date, timeSlot])
+}
+
+model Payment {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  bookingId       String        @unique @db.ObjectId
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  orderId         String        @unique // rzp_order_xxx
+  paymentId       String?       @unique // rzp_payment_xxx
+  signature       String?
+  amount          Float
+  currency        String        @default("INR")
+  method          String        @default("upi")
+  status          PaymentStatus @default(PAID)
+  rawResponse     String?       // JSON string
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  refunds         Refund[]
+}
+
+model EscrowTransaction {
+  id               String         @id @default(auto()) @map("_id") @db.ObjectId
+  bookingId        String         @unique @db.ObjectId
+  booking          Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  creatorId        String         @db.ObjectId
+  creator          CreatorProfile @relation(fields: [creatorId], references: [id])
+  fanId            String         @db.ObjectId
+  grossAmount      Float
+  commissionRate   Float          @default(15.0)
+  commissionAmount Float
+  netCreatorAmount Float
+  status           EscrowStatus   @default(HELD)
+  releaseDate      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model CommissionSettings {
+  id                          String   @id @default(auto()) @map("_id") @db.ObjectId
+  commissionRatePercent       Float    @default(15.0)
+  minPayoutAmount             Float    @default(1000.0)
+  gstRatePercent              Float    @default(18.0)
+  requireVerificationForBooking Boolean @default(true)
+  updatedAt                   DateTime @updatedAt
+}
+
+model CreatorWallet {
+  id               String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId        String         @unique @db.ObjectId
+  creator          CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  totalEarned      Float          @default(0.0)
+  escrowBalance    Float          @default(0.0)
+  availableBalance Float          @default(0.0)
+  withdrawnAmount  Float          @default(0.0)
+  updatedAt        DateTime       @updatedAt
+}
+
+model PayoutRequest {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  payoutRef       String         @unique // PAY-XXXXX
+  creatorId       String         @db.ObjectId
+  creator         CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  amount          Float
+  method          String         @default("UPI") // UPI, NEFT, IMPS
+  destination     String         // UPI ID or Account No
+  utrRef          String?
+  status          PayoutStatus   @default(PENDING)
+  rejectionReason String?
+  requestedAt     DateTime       @default(now())
+  processedAt     DateTime?
+}
+
+model Grievance {
+  id            String            @id @default(auto()) @map("_id") @db.ObjectId
+  ticketRef     String            @unique // GRV-XXXXX
+  bookingId     String?           @db.ObjectId
+  booking       Booking?          @relation(fields: [bookingId], references: [id])
+  submitterId   String            @db.ObjectId
+  submitter     User              @relation("SubmitterGrievances", fields: [submitterId], references: [id])
+  category      String            // TECHNICAL, PAYMENT, BEHAVIOR, NO_SHOW, QUALITY
+  priority      GrievancePriority @default(MEDIUM)
+  status        GrievanceStatus   @default(OPEN)
+  subject       String
+  description   String
+  internalNotes String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  messages      GrievanceMessage[]
+}
+
+model GrievanceMessage {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  grievanceId String    @db.ObjectId
+  grievance   Grievance @relation(fields: [grievanceId], references: [id], onDelete: Cascade)
+  senderId    String    @db.ObjectId
+  sender      User      @relation(fields: [senderId], references: [id])
+  message     String
+  createdAt   DateTime  @default(now())
+}
+
+model Review {
+  id         String         @id @default(auto()) @map("_id") @db.ObjectId
+  bookingId  String         @unique @db.ObjectId
+  booking    Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fanId      String         @db.ObjectId
+  fan        FanProfile     @relation(fields: [fanId], references: [id])
+  creatorId  String         @db.ObjectId
+  creator    CreatorProfile @relation(fields: [creatorId], references: [id])
+  rating     Int            @default(5)
+  comment    String?
+  isFlagged  Boolean        @default(false)
+  flagReason String?
+  isHidden   Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+}
+
+model Invoice {
+  id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceRef    String         @unique // INV-BMS-XXXXX
+  bookingId     String         @unique @db.ObjectId
+  booking       Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fanId         String         @db.ObjectId
+  fan           FanProfile     @relation(fields: [fanId], references: [id])
+  creatorId     String         @db.ObjectId
+  creator       CreatorProfile @relation(fields: [creatorId], references: [id])
+  subtotal      Float
+  gstAmount     Float
+  totalAmount   Float
+  gstin         String         @default("27AABCB1234F1Z8")
+  invoicePdfUrl String?
+  createdAt     DateTime       @default(now())
+}
+
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("info")
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
+
+model Announcement {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  title          String
+  message        String
+  targetAudience String   @default("ALL") // ALL, FANS, CREATORS
+  senderId       String
+  createdAt      DateTime @default(now())
+}
+
+model AdminRole {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  roleName    String   @unique
+  description String
+  permissions String[] // JSON array of permission strings
+  createdAt   DateTime @default(now())
+}
+
+model AdminPermission {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  name        String @unique
+  description String
+  module      String
+}
+
+model AuditLog {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  adminId    String   @db.ObjectId
+  admin      User     @relation(fields: [adminId], references: [id])
+  action     String
+  targetType String
+  targetId   String?
+  details    String?
+  reason     String?
+  ipAddress  String?
+  timestamp  DateTime @default(now())
+}
+
+model CallSession {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  bookingId         String    @unique @db.ObjectId
+  booking           Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomName          String    @unique
+  startedAt         DateTime?
+  endedAt           DateTime?
+  actualDurationSec Int       @default(0)
+  terminationReason String?
+  postCallRating    Int?
+  postCallComment   String?
+  createdAt         DateTime  @default(now())
+}
+
+model Refund {
+  id                String        @id @default(auto()) @map("_id") @db.ObjectId
+  paymentId         String        @db.ObjectId
+  payment           Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  bookingId         String
+  amount            Float
+  reason            String?
+  status            PaymentStatus @default(REFUNDED)
+  razorpayRefundId  String?
+  createdAt         DateTime      @default(now())
+}

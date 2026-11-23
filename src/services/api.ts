@@ -1,0 +1,129 @@
+// BookMyStar API Client Service
+// Native fetch wrapper with Axios-like API, automatic credentials handling, and baseURL support
+
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api';
+
+export interface ApiResponse<T = any> {
+  success: boolean;
+  message?: string;
+  data: T;
+  errors?: string[];
+}
+
+class ApiClient {
+  private baseURL: string;
+
+  constructor(baseURL: string) {
+    this.baseURL = baseURL;
+  }
+
+  private async request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const url = `${this.baseURL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+
+    const defaultHeaders: HeadersInit = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
+
+    const config: RequestInit = {
+      ...options,
+      credentials: 'include', // sends httpOnly cookies automatically
+      headers: {
+        ...defaultHeaders,
+        ...options.headers,
+      },
+    };
+
+    try {
+      const response = await fetch(url, config);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || `HTTP error ${response.status}`);
+      }
+
+      return data.data !== undefined ? data.data : data;
+    } catch (error: any) {
+      console.warn(`[ApiClient] Request to ${endpoint} failed:`, error.message);
+      throw error;
+    }
+  }
+
+  get<T = any>(endpoint: string, headers?: HeadersInit) {
+    return this.request<T>(endpoint, { method: 'GET', headers });
+  }
+
+  post<T = any>(endpoint: string, body?: any, headers?: HeadersInit) {
+    return this.request<T>(endpoint, {
+      method: 'POST',
+      body: body ? JSON.stringify(body) : undefined,
+      headers,
+    });
+  }
+
+  put<T = any>(endpoint: string, body?: any, headers?: HeadersInit) {
+    return this.request<T>(endpoint, {
+      method: 'PUT',
+      body: body ? JSON.stringify(body) : undefined,
+      headers,
+    });
+  }
+
+  delete<T = any>(endpoint: string, headers?: HeadersInit) {
+    return this.request<T>(endpoint, { method: 'DELETE', headers });
+  }
+}
+
+export const api = new ApiClient(API_BASE_URL);
+
+// Export domain endpoints
+export const authApi = {
+  login: (credentials: any) => api.post('/auth/login', credentials),
+  register: (payload: any) => api.post('/auth/register', payload),
+  logout: () => api.post('/auth/logout'),
+  me: () => api.get('/auth/me'),
+};
+
+export const marketplaceApi = {
+  getCreators: (params?: Record<string, string>) => {
+    const query = params ? '?' + new URLSearchParams(params).toString() : '';
+    return api.get(`/marketplace/creators${query}`);
+  },
+  getCreator: (idOrHandle: string) => api.get(`/marketplace/creators/${idOrHandle}`),
+  getCategories: () => api.get('/marketplace/categories'),
+};
+
+export const bookingApi = {
+  lockSlot: (payload: any) => api.post('/bookings/lock-slot', payload),
+  releaseSlot: (payload: any) => api.post('/bookings/release-slot', payload),
+  calculatePrice: (creatorId: string, callType: string, duration: number) =>
+    api.get(`/bookings/calculate-price?creatorId=${creatorId}&callType=${callType}&durationMinutes=${duration}`),
+  checkout: (payload: any) => api.post('/bookings/checkout', payload),
+  getMyBookings: () => api.get('/bookings/my-bookings'),
+};
+
+export const callApi = {
+  getToken: (bookingRef: string) => api.get(`/calls/token/${bookingRef}`),
+  endSession: (roomName: string, actualDurationSec: number, reason?: string) =>
+    api.post(`/calls/end/${roomName}`, { actualDurationSec, terminationReason: reason }),
+};
+
+export const adminApi = {
+  getOverview: () => api.get('/admin/overview'),
+  getUsers: () => api.get('/admin/users'),
+  updateUserStatus: (id: string, status: string, reason?: string) =>
+    api.put(`/admin/users/${id}/status`, { status, reason }),
+  getCreators: () => api.get('/admin/creators'),
+  verifyCreatorKyc: (id: string, status: 'APPROVED' | 'REJECTED', rejectionReason?: string) =>
+    api.post(`/admin/creators/${id}/kyc`, { status, rejectionReason }),
+  getBookings: () => api.get('/admin/bookings'),
+  getPayments: () => api.get('/admin/payments'),
+  updatePayout: (id: string, status: string, utrRef?: string) =>
+    api.put(`/admin/payouts/${id}`, { status, utrRef }),
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (settings: any) => api.put('/admin/settings', settings),
+  getGrievances: () => api.get('/admin/grievances'),
+  getAuditLogs: () => api.get('/admin/audit-logs'),
+  broadcastAnnouncement: (title: string, message: string, targetAudience = 'ALL') =>
+    api.post('/admin/announcements', { title, message, targetAudience }),
+};

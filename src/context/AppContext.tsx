@@ -25,6 +25,7 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_NOTIFICATIONS
 } from '../data/mockData';
+import { authApi, marketplaceApi, bookingApi, adminApi } from '../services/api';
 
 interface BookingCheckoutFlow {
   influencer: InfluencerProfile;
@@ -439,6 +440,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
+  // Live Backend Synchronization
+  useEffect(() => {
+    marketplaceApi.getCreators()
+      .then((res: any) => {
+        if (res && res.creators && Array.isArray(res.creators) && res.creators.length > 0) {
+          const liveList = res.creators.map((c: any) => ({
+            id: c.id,
+            name: c.name,
+            fullName: c.name,
+            handle: c.handle.startsWith('@') ? c.handle : `@${c.handle}`,
+            avatar: c.avatar || 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=300&auto=format&fit=crop&q=80',
+            category: c.category || 'General',
+            bio: c.bio || '',
+            isVerified: c.isVerified,
+            verificationStatus: (c.verificationStatus || 'approved').toLowerCase(),
+            dob: c.dob || '1998-05-14',
+            age: c.age || 26,
+            rates: {
+              video10: c.callPricing?.video10 || 499,
+              video15: c.callPricing?.video15 || 699,
+              video30: c.callPricing?.video30 || 1299,
+              voice10: c.callPricing?.voice10 || 199,
+              voice15: c.callPricing?.voice15 || 299,
+              voice30: c.callPricing?.voice30 || 549,
+            },
+            rating: c.rating || 4.9,
+            reviewCount: c.reviewCount || 42,
+            totalEarnings: c.totalEarnings || 24800,
+            todayEarnings: 1198,
+            pendingBalance: 4200,
+            paidOutBalance: 20600,
+            completedCallsCount: 38,
+            availability: {
+              days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+              timeSlots: ['02:00 PM', '03:00 PM', '04:30 PM', '06:00 PM', '07:30 PM', '09:00 PM'],
+              blockedDates: []
+            },
+            voiceCallEnabled: c.callPricing?.voiceEnabled ?? true,
+            videoCallEnabled: c.callPricing?.videoEnabled ?? true,
+            socialLinks: c.socialLinks || { instagram: '', youtube: '', twitter: '' }
+          }));
+
+          setInfluencers(prev => {
+            const liveIds = new Set(liveList.map((item: any) => item.id));
+            return [...liveList, ...prev.filter(item => !liveIds.has(item.id))];
+          });
+        }
+      })
+      .catch((err) => {
+        console.log('[AppContext] Resilient API mode active:', err.message);
+      });
+  }, []);
+
   const navigate = (path: string) => {
     const target = normalizePath(path);
     setCurrentPath(target);
@@ -738,6 +792,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setBookings(prev => [newBooking, ...prev]);
+
+    // Background sync with live backend
+    bookingApi.checkout({
+      creatorId: details.influencerId,
+      callType: details.callType.toUpperCase(),
+      durationMinutes: details.durationMinutes,
+      scheduledDate: details.scheduledDate,
+      scheduledTime: details.scheduledTime,
+      paymentMethod: details.paymentMethod,
+    }).catch(() => {});
 
     setUsers(prev => prev.map(u => {
       if (u.id === activeUser.id) {
