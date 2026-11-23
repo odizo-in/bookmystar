@@ -762,7 +762,7 @@ export const InfluencerPricingSchedule: React.FC = () => {
     <div className="space-y-6 pb-28 max-w-7xl mx-auto font-sans text-slate-800">
 
       {/* ================= 2. CLEAN HEADER ================= */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Availability
@@ -780,6 +780,47 @@ export const InfluencerPricingSchedule: React.FC = () => {
           >
             <span className={`w-2 h-2 rounded-full ${isTakingBookings ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             <span>{isTakingBookings ? 'Bookings Active' : 'Bookings Paused'}</span>
+          </button>
+        </div>
+
+        {/* Action Buttons: Reset & Save Changes */}
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          {isDirty && (
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 animate-fadeIn">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+              <span>Unsaved changes</span>
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={!isDirty || isSaving}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/90 text-xs sm:text-sm font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+            title="Reset changes"
+          >
+            <RotateCcw className="w-4 h-4 text-slate-500" />
+            <span>Reset</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#F97316] hover:bg-orange-600 active:scale-[0.98] text-white font-semibold text-xs sm:text-sm shadow-sm shadow-orange-500/25 transition-all cursor-pointer disabled:opacity-50"
+            title="Save changes"
+          >
+            {isSaving ? (
+              <>
+                <Clock className="w-4 h-4 animate-spin" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" />
+                <span>Save Changes</span>
+              </>
+            )}
           </button>
         </div>
       </div>
