@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Sparkles,
@@ -42,6 +42,21 @@ export const InfluencerDashboardLayout: React.FC = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+
+  // Close notification bar when clicking anywhere on the screen
+  useEffect(() => {
+    if (!showNotifDropdown) return;
+    const handleScreenClick = () => {
+      setShowNotifDropdown(false);
+    };
+    const timer = setTimeout(() => {
+      window.addEventListener('click', handleScreenClick);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('click', handleScreenClick);
+    };
+  }, [showNotifDropdown]);
 
   const unreadNotifs = notifications.filter(n =>
     !n.read && (n.targetAudience === 'all' || n.targetAudience === 'influencers' || n.recipientId === currentInfluencer?.id)
@@ -207,8 +222,11 @@ export const InfluencerDashboardLayout: React.FC = () => {
             {/* Notifications Dropdown */}
             <div className="relative">
               <button
-                onClick={() => setShowNotifDropdown(!showNotifDropdown)}
-                className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200 transition-colors"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowNotifDropdown(!showNotifDropdown);
+                }}
+                className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotifs.length > 0 && (
@@ -219,20 +237,27 @@ export const InfluencerDashboardLayout: React.FC = () => {
               </button>
 
               {showNotifDropdown && (
-                <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-slate-200 shadow-xl p-4 z-50 animate-fadeIn">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-900">Studio Alerts</span>
-                    <span className="text-[10px] text-brand-600 font-semibold">{unreadNotifs.length} new</span>
+                <>
+                  {/* Backdrop overlay closing on click anywhere */}
+                  <div
+                    className="fixed inset-0 z-40 cursor-default"
+                    onClick={() => setShowNotifDropdown(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-slate-200 shadow-xl p-4 z-50 animate-fadeIn">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <span className="text-xs font-bold text-slate-900">Studio Alerts</span>
+                      <span className="text-[10px] text-brand-600 font-semibold">{unreadNotifs.length} new</span>
+                    </div>
+                    <div className="mt-2 space-y-2 max-h-64 overflow-y-auto">
+                      {notifications.slice(0, 4).map(n => (
+                        <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                          <div className="font-semibold text-slate-900">{n.title}</div>
+                          <p className="text-[11px] text-slate-600 mt-0.5">{n.message}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="mt-2 space-y-2 max-h-64 overflow-y-auto">
-                    {notifications.slice(0, 4).map(n => (
-                      <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
-                        <div className="font-semibold text-slate-900">{n.title}</div>
-                        <p className="text-[11px] text-slate-600 mt-0.5">{n.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                </>
               )}
             </div>
           </div>
