@@ -33,7 +33,23 @@ export class CallService {
       throw new Error('Unauthorized. You are not a participant in this scheduled call session.');
     }
 
-    const roomName = booking.callSession?.roomName || `room-${booking.bookingRef.toLowerCase()}`;
+    let roomName = booking.callSession?.roomName;
+    if (!roomName) {
+      roomName = `room-${booking.bookingRef.toLowerCase()}`;
+      try {
+        await prisma.callSession.upsert({
+          where: { roomName },
+          update: {},
+          create: {
+            bookingId: booking.id,
+            roomName,
+            startedAt: new Date(),
+          },
+        });
+      } catch (err) {
+        console.warn('[CallService] Notice on CallSession init:', (err as Error).message);
+      }
+    }
 
     // Generate session JWT token
     const callToken = jwt.sign(
