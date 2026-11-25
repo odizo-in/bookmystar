@@ -16,7 +16,9 @@ import {
   ChevronRight,
   Star,
   User,
-  FileText
+  FileText,
+  Radio,
+  PhoneCall
 } from 'lucide-react';
 
 // Child views
@@ -37,7 +39,9 @@ export const InfluencerDashboardLayout: React.FC = () => {
     setActiveView,
     logout,
     notifications,
-    showToast
+    showToast,
+    incomingCall,
+    acceptIncomingCall
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -155,7 +159,15 @@ export const InfluencerDashboardLayout: React.FC = () => {
                     <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-white' : 'text-slate-600 group-hover:text-slate-900'}`} />
                     <span>{item.label}</span>
                   </div>
-                  {isActive && <ChevronRight className="w-3.5 h-3.5 text-white" />}
+                  <div className="flex items-center gap-1.5">
+                    {item.id === 'bookings' && incomingCall && incomingCall.booking.influencerId === currentInfluencer?.id && (
+                      <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black animate-pulse shadow-sm shadow-emerald-500/30">
+                        <Radio className="w-2.5 h-2.5 animate-spin" />
+                        Calling
+                      </span>
+                    )}
+                    {isActive && <ChevronRight className="w-3.5 h-3.5 text-white" />}
+                  </div>
                 </button>
               );
             })}
@@ -262,6 +274,49 @@ export const InfluencerDashboardLayout: React.FC = () => {
             </div>
           </div>
         </header>
+
+        {/* Global Floating Incoming Call Bar for Influencer Portal */}
+        {incomingCall && incomingCall.booking.influencerId === currentInfluencer?.id && currentPath !== '/influencer/bookings' && (
+          <div className="mx-4 sm:mx-8 mt-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-900 text-white shadow-xl shadow-emerald-500/20 border-2 border-emerald-400 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-slideDown">
+            <div className="flex items-center gap-3.5">
+              <div className="relative">
+                <span className="absolute -inset-1 rounded-xl bg-emerald-400 animate-ping opacity-75" />
+                <img
+                  src={incomingCall.booking.userAvatar}
+                  alt={incomingCall.booking.userName}
+                  className="relative w-12 h-12 rounded-xl object-cover ring-2 ring-white"
+                />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/20 text-emerald-200">
+                    Incoming {incomingCall.booking.callType} Call
+                  </span>
+                  <span className="text-xs font-mono text-emerald-300">Ref: {incomingCall.booking.bookingRef}</span>
+                </div>
+                <h4 className="text-sm font-black text-white mt-0.5">
+                  {incomingCall.booking.userName} is calling on Fan Bookings!
+                </h4>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 self-end sm:self-center">
+              <button
+                onClick={() => navigate('/influencer/bookings')}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition-all cursor-pointer"
+              >
+                Go to Fan Bookings
+              </button>
+              <button
+                onClick={() => acceptIncomingCall(incomingCall.booking)}
+                className="px-5 py-2 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black shadow-lg transition-all transform hover:scale-105 cursor-pointer flex items-center gap-1.5"
+              >
+                <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Accept Call</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Dynamic Views */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">

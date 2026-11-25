@@ -314,3 +314,10 @@ export interface AdminUser {
   role: 'Super Admin' | 'Support Lead' | 'Content Moderator' | 'Finance Officer';
   accessLevel: number;
 }
+
+export interface IncomingCallSession {
+  booking: Booking;
+  initiatedAt: number;
+  status: 'ringing' | 'connected' | 'declined' | 'ended';
+}
+

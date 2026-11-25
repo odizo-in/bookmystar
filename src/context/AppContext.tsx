@@ -12,7 +12,8 @@ import {
   PlatformSettings,
   AdminUser,
   CallType,
-  Category
+  Category,
+  IncomingCallSession
 } from '../types';
 import {
   INITIAL_SETTINGS,
@@ -26,6 +27,7 @@ import {
   INITIAL_NOTIFICATIONS
 } from '../data/mockData';
 import { authApi, marketplaceApi, bookingApi, adminApi } from '../services/api';
+import { callSignal } from '../services/callSignal';
 
 interface BookingCheckoutFlow {
   influencer: InfluencerProfile;
@@ -82,6 +84,11 @@ interface AppContextType {
   activeCall: ActiveCallData | null;
   startCall: (booking: Booking, isInfluencer?: boolean) => void;
   endCall: () => void;
+
+  // Real-time Incoming Call
+  incomingCall: IncomingCallSession | null;
+  acceptIncomingCall: (booking?: Booking) => void;
+  declineIncomingCall: (booking?: Booking, reason?: string) => void;
 
   // Checkout modal
   checkoutFlow: BookingCheckoutFlow | null;
@@ -374,8 +381,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Modals & Real-time
   const [activeCall, setActiveCall] = useState<ActiveCallData | null>(null);
+  const [incomingCall, setIncomingCall] = useState<IncomingCallSession | null>(() => {
+    const stored = callSignal.getStoredIncomingCall();
+    return stored ? { booking: stored.booking, initiatedAt: stored.initiatedAt, status: 'ringing' } : null;
+  });
   const [checkoutFlow, setCheckoutFlow] = useState<BookingCheckoutFlow | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Connect Call Signal Manager with active session
+  useEffect(() => {
+    callSignal.connectSocket(
+      currentInfluencer?.id,
+      currentUser?.id,
+      currentRole || undefined
+    );
+  }, [currentInfluencer?.id, currentUser?.id, currentRole]);
+
+  // Real-time Calling Event Listeners
+  useEffect(() => {
+    const unsubIncoming = callSignal.onIncomingCall((call) => {
+      console.log('[AppContext] Real-time incoming call received for booking:', call.booking.bookingRef);
+      if (currentRole === 'influencer' && currentInfluencer) {
+        if (call.booking.influencerId === currentInfluencer.id) {
+          setIncomingCall({
+            booking: call.booking,
+            initiatedAt: call.initiatedAt,
+            status: 'ringing'
+          });
+          showToast(`Incoming ${call.booking.callType} call from ${call.booking.userName}!`);
+        }
+      }
+    });
+
+    const unsubResponse = callSignal.onCallResponse((bookingRef, action, reason) => {
+      console.log('[AppContext] Call signal action received:', bookingRef, action, reason);
+      if (action === 'accepted') {
+        setIncomingCall(prev => (prev?.booking.bookingRef === bookingRef ? null : prev));
+      } else if (action === 'declined') {
+        setIncomingCall(prev => (prev?.booking.bookingRef === bookingRef ? null : prev));
+        if (activeCall && !activeCall.isInfluencerPerspective && activeCall.booking.bookingRef === bookingRef) {
+          showToast(`Call was declined: ${reason || 'Creator is currently unavailable.'}`);
+        }
+      } else if (action === 'cancelled') {
+        setIncomingCall(prev => (prev?.booking.bookingRef === bookingRef ? null : prev));
+      }
+    });
+
+    return () => {
+      unsubIncoming();
+      unsubResponse();
+    };
+  }, [currentRole, currentInfluencer, activeCall]);
 
   // Sync to local storage
   useEffect(() => {
@@ -729,9 +785,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Call Room actions
   const startCall = (booking: Booking, isInfluencer = false) => {
     setActiveCall({ booking, isInfluencerPerspective: isInfluencer });
+    if (!isInfluencer) {
+      callSignal.initiateCall(booking);
+    } else {
+      callSignal.acceptCall(booking);
+      setIncomingCall(null);
+    }
+  };
+
+  const acceptIncomingCall = (bookingToAccept?: Booking) => {
+    const b = bookingToAccept || incomingCall?.booking;
+    if (!b) return;
+    callSignal.acceptCall(b);
+    setIncomingCall(null);
+    startCall(b, true);
+  };
+
+  const declineIncomingCall = (bookingToDecline?: Booking, reason = 'Creator is currently busy.') => {
+    const b = bookingToDecline || incomingCall?.booking;
+    if (!b) return;
+    callSignal.declineCall(b, reason);
+    setIncomingCall(null);
+    showToast('Incoming call declined.');
   };
 
   const endCall = () => {
+    if (activeCall) {
+      callSignal.cancelCall(activeCall.booking.bookingRef);
+    }
     setActiveCall(null);
   };
 
@@ -1306,6 +1387,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeCall,
         startCall,
         endCall,
+        incomingCall,
+        acceptIncomingCall,
+        declineIncomingCall,
         checkoutFlow,
         openCheckout,
         closeCheckout,

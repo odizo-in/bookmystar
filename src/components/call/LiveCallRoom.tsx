@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { callSignal } from '../../services/callSignal';
 import { 
   Mic, 
   MicOff, 
@@ -16,11 +17,17 @@ import {
   Send,
   Radio,
   CheckCircle2,
+  XCircle,
   X
 } from 'lucide-react';
 
 export const LiveCallRoom: React.FC = () => {
   const { activeCall, endCall, addReview, submitGrievance, showToast } = useApp();
+
+  const [callStatus, setCallStatus] = useState<'ringing' | 'connected' | 'declined'>(
+    activeCall?.isInfluencerPerspective ? 'connected' : 'ringing'
+  );
+  const [declineReason, setDeclineReason] = useState<string>('');
 
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isCameraOff, setIsCameraOff] = useState(false);
@@ -47,7 +54,34 @@ export const LiveCallRoom: React.FC = () => {
   const [issueCategory, setIssueCategory] = useState<'call' | 'behaviour'>('call');
   const [issueDesc, setIssueDesc] = useState('');
 
+  const booking = activeCall?.booking;
+  const isInfluencerPerspective = Boolean(activeCall?.isInfluencerPerspective);
+
+  // Listen for creator's response if caller is fan
   useEffect(() => {
+    if (!booking || isInfluencerPerspective) return;
+
+    const unsub = callSignal.onCallResponse((bookingRef, action, reason) => {
+      if (bookingRef === booking.bookingRef) {
+        if (action === 'accepted') {
+          setCallStatus('connected');
+          showToast('Creator joined the call session!');
+        } else if (action === 'declined') {
+          setCallStatus('declined');
+          setDeclineReason(reason || 'Creator is currently busy.');
+        }
+      }
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [booking?.bookingRef, isInfluencerPerspective]);
+
+  // Start duration countdown only when call is actually connected
+  useEffect(() => {
+    if (callStatus !== 'connected') return;
+
     const timer = setInterval(() => {
       setSecondsLeft(prev => {
         if (prev <= 1) {
@@ -60,11 +94,9 @@ export const LiveCallRoom: React.FC = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [callStatus]);
 
-  if (!activeCall) return null;
-
-  const { booking, isInfluencerPerspective } = activeCall;
+  if (!activeCall || !booking) return null;
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -149,11 +181,21 @@ export const LiveCallRoom: React.FC = () => {
 
         {/* Center Countdown Timer */}
         <div className={`flex items-center gap-2 px-4 py-1.5 rounded-xl border font-mono font-bold text-sm tracking-widest ${
-          secondsLeft < 120 
-            ? 'bg-rose-950/60 border-rose-500/50 text-rose-400 animate-pulse' 
-            : 'bg-slate-800/80 border-slate-700 text-emerald-400'
+          callStatus === 'ringing'
+            ? 'bg-amber-950/60 border-amber-500/50 text-amber-300 animate-pulse'
+            : callStatus === 'declined'
+              ? 'bg-rose-950/60 border-rose-500/50 text-rose-300'
+              : secondsLeft < 120 
+                ? 'bg-rose-950/60 border-rose-500/50 text-rose-400 animate-pulse' 
+                : 'bg-slate-800/80 border-slate-700 text-emerald-400'
         }`}>
-          <span>TIME REMAINING: {formatTime(secondsLeft)}</span>
+          <span>
+            {callStatus === 'ringing' 
+              ? 'STATUS: RINGING HOST...' 
+              : callStatus === 'declined'
+                ? 'CALL DECLINED'
+                : `TIME REMAINING: ${formatTime(secondsLeft)}`}
+          </span>
         </div>
 
         {/* Security / Quality Indicator */}
@@ -183,7 +225,56 @@ export const LiveCallRoom: React.FC = () => {
           {/* Main Feed: The other participant */}
           <div className="relative w-full h-full max-h-[82vh] rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-center group">
             
-            {booking.callType === 'video' ? (
+            {callStatus === 'declined' ? (
+              <div className="flex flex-col items-center justify-center p-8 text-center max-w-md space-y-4 bg-slate-950/80 rounded-3xl border border-rose-500/30 shadow-2xl">
+                <div className="w-16 h-16 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto border border-rose-500/30">
+                  <PhoneOff className="w-8 h-8" />
+                </div>
+                <h3 className="text-xl font-black text-white">Call Was Declined</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {declineReason || 'The creator is currently busy or unavailable. Your paid booking session remains valid.'}
+                </p>
+                <button
+                  onClick={() => endCall()}
+                  className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all border border-slate-700 cursor-pointer"
+                >
+                  Return to Bookings
+                </button>
+              </div>
+            ) : callStatus === 'ringing' ? (
+              <div className="flex flex-col items-center justify-center p-8 text-center max-w-md space-y-6">
+                <div className="relative">
+                  <span className="absolute -inset-4 rounded-full bg-brand-500/20 animate-ping opacity-75" />
+                  <span className="absolute -inset-2 rounded-full bg-brand-500/40 animate-pulse opacity-90" />
+                  <img
+                    src={isInfluencerPerspective ? booking.userAvatar : booking.influencerAvatar}
+                    alt="Participant"
+                    className="relative w-28 h-28 rounded-full object-cover ring-4 ring-brand-500 shadow-2xl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 text-xs font-bold uppercase tracking-wider animate-pulse">
+                    <Radio className="w-3.5 h-3.5" />
+                    <span>Ringing Creator...</span>
+                  </div>
+                  <h3 className="text-xl font-black text-white">
+                    Calling {isInfluencerPerspective ? booking.userName : booking.influencerName}
+                  </h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Incoming call notification sent in real time to the creator's Fan Bookings page. Waiting for creator to accept...
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => endCall()}
+                  className="px-6 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold transition-all flex items-center gap-2 shadow-lg shadow-rose-600/30 cursor-pointer"
+                >
+                  <PhoneOff className="w-4 h-4" />
+                  <span>Cancel Call</span>
+                </button>
+              </div>
+            ) : booking.callType === 'video' ? (
               <div className="relative w-full h-full">
                 {/* Simulated Remote Video Stream */}
                 <img
