@@ -54,8 +54,20 @@ export const InfluencerDashboard: React.FC = () => {
 
   // Bookings for this influencer
   const creatorBookings = useMemo(() => {
-    return bookings.filter(b => b.influencerId === currentInfluencer.id);
-  }, [bookings, currentInfluencer.id]);
+    return bookings.filter(b => {
+      if (!currentInfluencer) return false;
+      if (b.influencerId === currentInfluencer.id) return true;
+      if (b.influencerName && currentInfluencer.name &&
+          b.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim()) return true;
+      if (b.influencerName && currentInfluencer.fullName &&
+          b.influencerName.toLowerCase().trim() === currentInfluencer.fullName.toLowerCase().trim()) return true;
+      if (currentInfluencer.handle && b.influencerName &&
+          currentInfluencer.handle.toLowerCase().replace('@', '') === b.influencerName.toLowerCase().replace('@', '')) return true;
+      if (b.influencerId && currentInfluencer.id &&
+         (b.influencerId.includes(currentInfluencer.id) || currentInfluencer.id.includes(b.influencerId))) return true;
+      return false;
+    });
+  }, [bookings, currentInfluencer]);
 
   const upcomingBookings = useMemo(() => {
     return creatorBookings.filter(b => b.bookingStatus === 'upcoming');

@@ -15,12 +15,14 @@ export interface IncomingCallPayload {
 
 type IncomingCallHandler = (call: IncomingCallPayload) => void;
 type CallResponseHandler = (bookingRef: string, action: 'accepted' | 'declined' | 'cancelled', reason?: string) => void;
+type BookingCreatedHandler = (booking: Booking) => void;
 
 class CallSignalManager {
   private socket: Socket | null = null;
   private broadcastChannel: BroadcastChannel | null = null;
   private incomingCallHandlers: Set<IncomingCallHandler> = new Set();
   private callResponseHandlers: Set<CallResponseHandler> = new Set();
+  private bookingCreatedHandlers: Set<BookingCreatedHandler> = new Set();
   private audioContext: AudioContext | null = null;
   private ringInterval: any = null;
   private isRinging = false;
@@ -46,6 +48,8 @@ class CallSignalManager {
           this.notifyIncomingCall(data.payload);
         } else if (data.type === 'CALL_RESPONSE') {
           this.notifyCallResponse(data.bookingRef, data.action, data.reason);
+        } else if (data.type === 'BOOKING_CREATED') {
+          this.notifyBookingCreated(data.booking);
         }
       };
     } catch (e) {
@@ -129,6 +133,11 @@ class CallSignalManager {
 
       this.socket.on('call:cancelled', (data: { bookingRef: string }) => {
         this.notifyCallResponse(data.bookingRef, 'cancelled');
+      });
+
+      this.socket.on('booking:created', (data: { booking: Booking }) => {
+        if (!data || !data.booking) return;
+        this.notifyBookingCreated(data.booking);
       });
     } catch (err) {
       console.warn('[CallSignal] Socket.IO connection error (using local channels):', err);
@@ -269,6 +278,32 @@ class CallSignalManager {
     return () => {
       this.callResponseHandlers.delete(handler);
     };
+  }
+
+  public onBookingCreated(handler: BookingCreatedHandler): () => void {
+    this.bookingCreatedHandlers.add(handler);
+    return () => {
+      this.bookingCreatedHandlers.delete(handler);
+    };
+  }
+
+  public broadcastBookingCreated(booking: Booking) {
+    try {
+      this.broadcastChannel?.postMessage({
+        type: 'BOOKING_CREATED',
+        booking,
+      });
+    } catch { }
+
+    if (this.socket?.connected) {
+      this.socket.emit('booking:created', { booking });
+    }
+  }
+
+  private notifyBookingCreated(booking: Booking) {
+    this.bookingCreatedHandlers.forEach(h => {
+      try { h(booking); } catch (e) { console.error(e); }
+    });
   }
 
   private notifyIncomingCall(payload: IncomingCallPayload) {

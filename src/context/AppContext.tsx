@@ -427,9 +427,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
+    // Cross-tab real-time booking synchronization
+    const unsubBooking = callSignal.onBookingCreated((newBooking) => {
+      console.log('[AppContext] Real-time booking received from another tab:', newBooking.bookingRef);
+      setBookings(prev => {
+        if (prev.some(b => b.id === newBooking.id || b.bookingRef === newBooking.bookingRef)) {
+          return prev;
+        }
+        return [newBooking, ...prev];
+      });
+
+      if (currentRole === 'influencer' && currentInfluencer) {
+        if (
+          newBooking.influencerId === currentInfluencer.id ||
+          (newBooking.influencerName && newBooking.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim())
+        ) {
+          showToast(`New Fan Booking: ${newBooking.userName} booked a ${newBooking.callType} session!`);
+        }
+      }
+    });
+
+    // Multi-tab storage event listener
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'bms_bookings' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) {
+            setBookings(parsed);
+          }
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+
     return () => {
       unsubIncoming();
       unsubResponse();
+      unsubBooking();
+      window.removeEventListener('storage', handleStorageChange);
     };
   }, [currentRole, currentInfluencer, activeCall]);
 
@@ -872,7 +907,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       meetingUrl: `https://bookmystar.live/room/${bookingRef}`
     };
 
-    setBookings(prev => [newBooking, ...prev]);
+    setBookings(prev => {
+      const updated = [newBooking, ...prev.filter(b => b.id !== newBooking.id && b.bookingRef !== newBooking.bookingRef)];
+      try {
+        localStorage.setItem('bms_bookings', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    // Real-time broadcast to all open tabs and devices
+    callSignal.broadcastBookingCreated(newBooking);
 
     // Background sync with live backend
     bookingApi.checkout({

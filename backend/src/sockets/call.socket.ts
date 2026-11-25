@@ -99,6 +99,15 @@ export const setupCallSockets = (io: Server) => {
       callNamespace.emit('call:cancelled', payload);
     });
 
+    socket.on('booking:created', (payload: { booking: any }) => {
+      console.log(`[Call Socket] New booking created: ${payload.booking?.bookingRef} for creator: ${payload.booking?.influencerId}`);
+      if (payload.booking?.influencerId) {
+        socket.to(`influencer:${payload.booking.influencerId}`).emit('booking:created', payload);
+        socket.to(`creator:${payload.booking.influencerId}`).emit('booking:created', payload);
+      }
+      socket.broadcast.emit('booking:created', payload);
+    });
+
     // If socket is NOT connecting to a specific WebRTC room, keep connection open for alerts
     if (!roomName || !bookingRef) {
       return;
