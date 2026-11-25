@@ -28,6 +28,7 @@ import {
 } from '../data/mockData';
 import { authApi, marketplaceApi, bookingApi, adminApi } from '../services/api';
 import { callSignal } from '../services/callSignal';
+import { isBookingForInfluencer, isBookingForUser } from '../utils/bookingUtils';
 
 interface BookingCheckoutFlow {
   influencer: InfluencerProfile;
@@ -271,8 +272,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [bookings, setBookings] = useState<Booking[]>(() => {
     const saved = localStorage.getItem('bms_bookings');
-    return saved ? JSON.parse(saved) : INITIAL_BOOKINGS;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingRefs = new Set(parsed.map((b: Booking) => b.bookingRef || b.id));
+          const missingDefaults = INITIAL_BOOKINGS.filter(b => !existingRefs.has(b.bookingRef) && !existingRefs.has(b.id));
+          return [...parsed, ...missingDefaults];
+        }
+      } catch {}
+    }
+    return INITIAL_BOOKINGS;
   });
+
+  // Ensure bookings is never stuck at empty []
+  useEffect(() => {
+    if (!bookings || bookings.length === 0) {
+      setBookings(INITIAL_BOOKINGS);
+    }
+  }, [bookings?.length]);
 
   const [payouts, setPayouts] = useState<PayoutRequest[]>(() => {
     const saved = localStorage.getItem('bms_payouts');
@@ -438,10 +456,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       if (currentRole === 'influencer' && currentInfluencer) {
-        if (
-          newBooking.influencerId === currentInfluencer.id ||
-          (newBooking.influencerName && newBooking.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim())
-        ) {
+        if (isBookingForInfluencer(newBooking, currentInfluencer)) {
           showToast(`New Fan Booking: ${newBooking.userName} booked a ${newBooking.callType} session!`);
         }
       }
@@ -452,8 +467,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (e.key === 'bms_bookings' && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) {
-            setBookings(parsed);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const existingRefs = new Set(parsed.map((b: Booking) => b.bookingRef || b.id));
+            const missingDefaults = INITIAL_BOOKINGS.filter(b => !existingRefs.has(b.bookingRef) && !existingRefs.has(b.id));
+            setBookings([...parsed, ...missingDefaults]);
           }
         } catch {}
       }

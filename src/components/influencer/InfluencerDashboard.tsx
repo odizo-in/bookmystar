@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { isBookingForInfluencer } from '../../utils/bookingUtils';
 import {
   Calendar,
   CheckCircle2,
@@ -54,19 +55,7 @@ export const InfluencerDashboard: React.FC = () => {
 
   // Bookings for this influencer
   const creatorBookings = useMemo(() => {
-    return bookings.filter(b => {
-      if (!currentInfluencer) return false;
-      if (b.influencerId === currentInfluencer.id) return true;
-      if (b.influencerName && currentInfluencer.name &&
-          b.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim()) return true;
-      if (b.influencerName && currentInfluencer.fullName &&
-          b.influencerName.toLowerCase().trim() === currentInfluencer.fullName.toLowerCase().trim()) return true;
-      if (currentInfluencer.handle && b.influencerName &&
-          currentInfluencer.handle.toLowerCase().replace('@', '') === b.influencerName.toLowerCase().replace('@', '')) return true;
-      if (b.influencerId && currentInfluencer.id &&
-         (b.influencerId.includes(currentInfluencer.id) || currentInfluencer.id.includes(b.influencerId))) return true;
-      return false;
-    });
+    return bookings.filter(b => isBookingForInfluencer(b, currentInfluencer));
   }, [bookings, currentInfluencer]);
 
   const upcomingBookings = useMemo(() => {

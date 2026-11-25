@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   DayScheduleItem,
@@ -7,6 +7,7 @@ import {
   CustomDateOverrideConfig,
   Booking
 } from '../../types';
+import { isBookingForInfluencer } from '../../utils/bookingUtils';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -306,8 +307,8 @@ export const InfluencerPricingSchedule: React.FC = () => {
 
   // Influencer confirmed bookings
   const creatorBookings = useMemo(() => {
-    return bookings.filter(b => b.influencerId === currentInfluencer.id);
-  }, [bookings, currentInfluencer.id]);
+    return bookings.filter(b => isBookingForInfluencer(b, currentInfluencer));
+  }, [bookings, currentInfluencer]);
 
   const upcomingBookings = useMemo(() => {
     return creatorBookings.filter(b => b.bookingStatus === 'upcoming');

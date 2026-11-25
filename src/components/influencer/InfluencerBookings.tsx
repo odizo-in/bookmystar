@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookingStatus, Booking } from '../../types';
 import { callSignal } from '../../services/callSignal';
+import { isBookingForInfluencer } from '../../utils/bookingUtils';
 import {
   Calendar,
   Clock,
@@ -40,23 +41,7 @@ export const InfluencerBookings: React.FC = () => {
   const [ringingSeconds, setRingingSeconds] = useState(0);
   const [isRingtoneMuted, setIsRingtoneMuted] = useState(false);
 
-  const creatorBookings = bookings.filter(b => {
-    if (!currentInfluencer) return false;
-    // 1. Direct ID match
-    if (b.influencerId === currentInfluencer.id) return true;
-    // 2. Name match (case-insensitive)
-    if (b.influencerName && currentInfluencer.name &&
-        b.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim()) return true;
-    if (b.influencerName && currentInfluencer.fullName &&
-        b.influencerName.toLowerCase().trim() === currentInfluencer.fullName.toLowerCase().trim()) return true;
-    // 3. Handle match
-    if (currentInfluencer.handle && b.influencerName &&
-        currentInfluencer.handle.toLowerCase().replace('@', '') === b.influencerName.toLowerCase().replace('@', '')) return true;
-    // 4. Substring / partial ID match
-    if (b.influencerId && currentInfluencer.id &&
-       (b.influencerId.includes(currentInfluencer.id) || currentInfluencer.id.includes(b.influencerId))) return true;
-    return false;
-  });
+  const creatorBookings = bookings.filter(b => isBookingForInfluencer(b, currentInfluencer));
 
   const filteredBookings = creatorBookings.filter(b => {
     if (activeTab === 'all') return true;
@@ -67,11 +52,7 @@ export const InfluencerBookings: React.FC = () => {
   const isIncomingForMe = Boolean(
     incomingCall &&
     currentInfluencer &&
-    (
-      incomingCall.booking.influencerId === currentInfluencer.id ||
-      (incomingCall.booking.influencerName && currentInfluencer.name &&
-       incomingCall.booking.influencerName.toLowerCase().trim() === currentInfluencer.name.toLowerCase().trim())
-    )
+    isBookingForInfluencer(incomingCall.booking, currentInfluencer)
   );
 
   // Play sound and count duration while ringing

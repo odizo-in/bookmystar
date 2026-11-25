@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookingStatus, Booking } from '../../types';
+import { isBookingForUser } from '../../utils/bookingUtils';
 import {
   Calendar,
   Clock,
@@ -34,7 +35,7 @@ export const UserBookings: React.FC = () => {
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
 
   // Filter bookings for this logged-in user
-  const userBookings = bookings.filter(b => b.userId === currentUser.id);
+  const userBookings = bookings.filter(b => isBookingForUser(b, currentUser));
 
   const filteredBookings = userBookings.filter(b => {
     if (activeTab === 'all') return true;
