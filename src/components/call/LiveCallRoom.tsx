@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { callSignal } from '../../services/callSignal';
+import { WebRTCService, WebRTCConnectionStatus } from '../../services/webrtc';
 import { 
   Mic, 
   MicOff, 
@@ -18,7 +19,8 @@ import {
   Radio,
   CheckCircle2,
   XCircle,
-  X
+  X,
+  SwitchCamera
 } from 'lucide-react';
 
 export const LiveCallRoom: React.FC = () => {
@@ -35,6 +37,18 @@ export const LiveCallRoom: React.FC = () => {
   const [showChat, setShowChat] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
+
+  // WebRTC Stream & Peer state
+  const [webrtcStatus, setWebrtcStatus] = useState<WebRTCConnectionStatus>('idle');
+  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+  const [remotePeerVideoOff, setRemotePeerVideoOff] = useState(false);
+  const [remotePeerAudioMuted, setRemotePeerAudioMuted] = useState(false);
+
+  // Media element refs
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const webrtcRef = useRef<WebRTCService | null>(null);
 
   // Remaining duration countdown
   const durationSec = (activeCall?.booking.durationMinutes || 10) * 60;
@@ -56,6 +70,86 @@ export const LiveCallRoom: React.FC = () => {
 
   const booking = activeCall?.booking;
   const isInfluencerPerspective = Boolean(activeCall?.isInfluencerPerspective);
+
+  // Initialize WebRTC Calling Engine
+  useEffect(() => {
+    if (!booking) return;
+
+    const webrtc = new WebRTCService({
+      onLocalStream: (stream) => {
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+      },
+      onRemoteStream: (stream) => {
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = stream;
+        }
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = stream;
+        }
+        const videoTracks = stream.getVideoTracks();
+        setHasRemoteVideo(videoTracks.length > 0 && videoTracks[0].enabled);
+        setCallStatus('connected');
+      },
+      onConnectionStatus: (status) => {
+        setWebrtcStatus(status);
+        if (status === 'connected') {
+          setCallStatus('connected');
+        }
+      },
+      onPeerMediaToggle: (type, enabled) => {
+        if (type === 'video') {
+          setRemotePeerVideoOff(!enabled);
+        } else if (type === 'audio') {
+          setRemotePeerAudioMuted(!enabled);
+        }
+      },
+      onCallStarted: (data) => {
+        setCallStatus('connected');
+        if (data?.durationSeconds) {
+          setSecondsLeft(data.durationSeconds);
+        }
+      },
+      onCallTimeout: (msg) => {
+        showToast(msg || 'Call duration limit reached. Session concluding.');
+        setShowReviewModal(true);
+      },
+      onChatMessage: (incomingMsg) => {
+        setChatMessages(prev => [...prev, incomingMsg]);
+      },
+      onError: (err) => {
+        showToast(err);
+      }
+    });
+
+    webrtcRef.current = webrtc;
+    webrtc.joinCall(booking, isInfluencerPerspective);
+
+    return () => {
+      webrtc.leaveCall();
+      webrtcRef.current = null;
+    };
+  }, [booking?.bookingRef, isInfluencerPerspective]);
+
+  // Keep video refs synced if stream arrives before or after render
+  useEffect(() => {
+    if (localVideoRef.current && webrtcRef.current) {
+      const localStream = webrtcRef.current.getLocalStream();
+      if (localStream && localVideoRef.current.srcObject !== localStream) {
+        localVideoRef.current.srcObject = localStream;
+      }
+    }
+  }, [webrtcStatus, isCameraOff]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && webrtcRef.current) {
+      const remoteStream = webrtcRef.current.getRemoteStream();
+      if (remoteStream && remoteVideoRef.current.srcObject !== remoteStream) {
+        remoteVideoRef.current.srcObject = remoteStream;
+      }
+    }
+  }, [webrtcStatus, hasRemoteVideo]);
 
   // Listen for creator's response if caller is fan
   useEffect(() => {
@@ -104,22 +198,59 @@ export const LiveCallRoom: React.FC = () => {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const handleToggleMic = () => {
+    if (webrtcRef.current) {
+      const muted = webrtcRef.current.toggleMicrophone();
+      setIsMicMuted(muted);
+    } else {
+      setIsMicMuted(!isMicMuted);
+    }
+  };
+
+  const handleToggleCamera = () => {
+    if (webrtcRef.current) {
+      const camOff = webrtcRef.current.toggleCamera();
+      setIsCameraOff(camOff);
+    } else {
+      setIsCameraOff(!isCameraOff);
+    }
+  };
+
+  const handleSwitchCamera = async () => {
+    if (webrtcRef.current) {
+      await webrtcRef.current.switchCamera();
+      showToast('Switched camera source');
+    }
+  };
+
+  const handleToggleScreenShare = async () => {
+    if (webrtcRef.current) {
+      const sharing = await webrtcRef.current.toggleScreenShare();
+      setIsScreenSharing(sharing);
+      showToast(sharing ? 'Screen sharing active.' : 'Screen sharing stopped.');
+    } else {
+      setIsScreenSharing(!isScreenSharing);
+      showToast(!isScreenSharing ? 'Screen sharing active.' : 'Screen sharing stopped.');
+    }
+  };
+
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMsg.trim()) return;
 
-    setChatMessages(prev => [
-      ...prev,
-      {
-        sender: isInfluencerPerspective ? booking.influencerName : booking.userName,
-        text: newMsg.trim(),
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }
-    ]);
+    const msg = {
+      sender: isInfluencerPerspective ? booking.influencerName : booking.userName,
+      text: newMsg.trim(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    webrtcRef.current?.sendChatMessage(newMsg.trim());
+    setChatMessages(prev => [...prev, msg]);
     setNewMsg('');
   };
 
   const handleEndCallClicked = () => {
+    webrtcRef.current?.leaveCall();
     if (!isInfluencerPerspective) {
       setShowReviewModal(true);
     } else {
@@ -275,30 +406,54 @@ export const LiveCallRoom: React.FC = () => {
                 </button>
               </div>
             ) : booking.callType === 'video' ? (
-              <div className="relative w-full h-full">
-                {/* Simulated Remote Video Stream */}
-                <img
-                  src={isInfluencerPerspective ? booking.userAvatar : booking.influencerAvatar}
-                  alt="Remote participant"
-                  className="w-full h-full object-cover filter brightness-95"
+              <div className="relative w-full h-full flex items-center justify-center bg-black">
+                {/* Real Remote WebRTC Video */}
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  className={`w-full h-full object-cover filter brightness-95 ${(!hasRemoteVideo || remotePeerVideoOff) ? 'hidden' : 'block'}`}
                 />
+
+                {/* Remote Avatar Fallback when peer video is off or connecting */}
+                {(!hasRemoteVideo || remotePeerVideoOff) && (
+                  <div className="flex flex-col items-center justify-center p-6 space-y-4 text-center z-10">
+                    <div className="relative">
+                      <img
+                        src={isInfluencerPerspective ? booking.userAvatar : booking.influencerAvatar}
+                        alt="Remote participant"
+                        className="w-28 h-28 rounded-full object-cover ring-4 ring-brand-500 shadow-2xl"
+                      />
+                      <div className="absolute inset-0 rounded-full ring-8 ring-brand-500/20 animate-pulse" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-white">
+                        {isInfluencerPerspective ? booking.userName : booking.influencerName}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {remotePeerVideoOff ? 'Participant turned camera off' : 'Waiting for peer video stream...'}
+                      </p>
+                    </div>
+                  </div>
+                )}
                 
                 {/* Gradient Overlay for high-end aesthetic */}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-slate-950/40 pointer-events-none" />
 
                 {/* Animated Audio Waveform overlay */}
-                <div className="absolute bottom-6 left-6 flex items-center gap-3 bg-black/60 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10">
+                <div className="absolute bottom-6 left-6 flex items-center gap-3 bg-black/60 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 z-20">
                   <div className="flex items-center gap-1">
-                    <span className="w-1 h-3 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1 h-6 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1 h-4 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                    <span className="w-1 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '75ms' }} />
+                    <span className={`w-1 h-3 ${remotePeerAudioMuted ? 'bg-rose-400' : 'bg-emerald-400'} rounded-full animate-bounce`} style={{ animationDelay: '0ms' }} />
+                    <span className={`w-1 h-6 ${remotePeerAudioMuted ? 'bg-rose-400' : 'bg-emerald-400'} rounded-full animate-bounce`} style={{ animationDelay: '150ms' }} />
+                    <span className={`w-1 h-4 ${remotePeerAudioMuted ? 'bg-rose-400' : 'bg-emerald-400'} rounded-full animate-bounce`} style={{ animationDelay: '300ms' }} />
+                    <span className={`w-1 h-2 ${remotePeerAudioMuted ? 'bg-rose-400' : 'bg-emerald-400'} rounded-full animate-bounce`} style={{ animationDelay: '75ms' }} />
                   </div>
                   <div className="text-xs">
                     <span className="font-bold text-white">
                       {isInfluencerPerspective ? booking.userName : booking.influencerName}
                     </span>
-                    <span className="text-[10px] text-emerald-400 ml-2 font-mono">1080p 60fps</span>
+                    {remotePeerAudioMuted && <span className="text-[10px] text-rose-400 ml-1.5">(Muted)</span>}
+                    <span className="text-[10px] text-emerald-400 ml-2 font-mono">WebRTC HD</span>
                   </div>
                 </div>
               </div>
@@ -318,7 +473,7 @@ export const LiveCallRoom: React.FC = () => {
                   <h3 className="text-xl font-bold text-white">
                     {isInfluencerPerspective ? booking.userName : booking.influencerName}
                   </h3>
-                  <p className="text-xs text-brand-300 mt-1">High-Definition Voice Stream Active</p>
+                  <p className="text-xs text-brand-300 mt-1">High-Definition WebRTC Voice Stream Active</p>
                 </div>
 
                 {/* Audio visualizer spectrum bars */}
@@ -334,6 +489,9 @@ export const LiveCallRoom: React.FC = () => {
               </div>
             )}
 
+            {/* Hidden Audio element for remote audio stream playback */}
+            <audio ref={remoteAudioRef} autoPlay playsInline />
+
             {/* Self Picture-in-Picture (PiP) Feed */}
             <div className="absolute top-6 right-6 w-36 sm:w-48 aspect-video rounded-xl overflow-hidden bg-slate-950 border-2 border-slate-700 shadow-2xl z-20">
               {isCameraOff ? (
@@ -343,13 +501,16 @@ export const LiveCallRoom: React.FC = () => {
                 </div>
               ) : (
                 <div className="relative w-full h-full">
-                  <img
-                    src={isInfluencerPerspective ? booking.influencerAvatar : booking.userAvatar}
-                    alt="Self"
-                    className="w-full h-full object-cover"
+                  <video
+                    ref={localVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover transform -scale-x-100"
                   />
-                  <div className="absolute bottom-1 left-2 text-[10px] bg-black/60 px-1.5 py-0.5 rounded text-white font-medium">
-                    You {isMicMuted && '(Muted)'}
+                  <div className="absolute bottom-1 left-2 text-[10px] bg-black/60 px-1.5 py-0.5 rounded text-white font-medium flex items-center gap-1">
+                    <span>You</span>
+                    {isMicMuted && <span className="text-rose-400">(Muted)</span>}
                   </div>
                 </div>
               )}
@@ -409,8 +570,8 @@ export const LiveCallRoom: React.FC = () => {
         
         {/* Toggle Mic */}
         <button
-          onClick={() => setIsMicMuted(!isMicMuted)}
-          className={`p-3.5 rounded-full transition-all ${
+          onClick={handleToggleMic}
+          className={`p-3.5 rounded-full transition-all cursor-pointer ${
             isMicMuted 
               ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500/30' 
               : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
@@ -423,8 +584,8 @@ export const LiveCallRoom: React.FC = () => {
         {/* Toggle Camera (if video call) */}
         {booking.callType === 'video' && (
           <button
-            onClick={() => setIsCameraOff(!isCameraOff)}
-            className={`p-3.5 rounded-full transition-all ${
+            onClick={handleToggleCamera}
+            className={`p-3.5 rounded-full transition-all cursor-pointer ${
               isCameraOff 
                 ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500/30' 
                 : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
@@ -435,13 +596,21 @@ export const LiveCallRoom: React.FC = () => {
           </button>
         )}
 
-        {/* Screen Share simulation */}
+        {/* Switch / Flip Camera (if video call) */}
+        {booking.callType === 'video' && (
+          <button
+            onClick={handleSwitchCamera}
+            className="p-3.5 rounded-full bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition-all cursor-pointer"
+            title="Flip / Switch Camera source"
+          >
+            <SwitchCamera className="w-5 h-5" />
+          </button>
+        )}
+
+        {/* Screen Share */}
         <button
-          onClick={() => {
-            setIsScreenSharing(!isScreenSharing);
-            showToast(isScreenSharing ? 'Screen sharing stopped.' : 'Screen sharing active.');
-          }}
-          className={`p-3.5 rounded-full transition-all ${
+          onClick={handleToggleScreenShare}
+          className={`p-3.5 rounded-full transition-all cursor-pointer ${
             isScreenSharing 
               ? 'bg-brand-600 text-white border border-brand-400' 
               : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
@@ -454,7 +623,7 @@ export const LiveCallRoom: React.FC = () => {
         {/* In-Call Chat Button */}
         <button
           onClick={() => setShowChat(!showChat)}
-          className={`p-3.5 rounded-full transition-all ${
+          className={`p-3.5 rounded-full transition-all cursor-pointer ${
             showChat 
               ? 'bg-brand-600 text-white' 
               : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
@@ -467,7 +636,7 @@ export const LiveCallRoom: React.FC = () => {
         {/* End Call Button */}
         <button
           onClick={handleEndCallClicked}
-          className="flex items-center gap-2 py-3 px-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-lg transition-transform hover:scale-105 active:scale-95"
+          className="flex items-center gap-2 py-3 px-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
         >
           <PhoneOff className="w-5 h-5" />
           <span>End Call</span>
