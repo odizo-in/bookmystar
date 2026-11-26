@@ -670,10 +670,6 @@ export const AuthPage: React.FC = () => {
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Enter your registered email address or mobile number. We will send you an OTP verification token to reset your password.
-            </p>
-
             <form onSubmit={handleForgotSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">Registered Email or Phone</label>
