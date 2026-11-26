@@ -28,7 +28,8 @@ const CATEGORIES: Category[] = [
   'Tech & Coding',
   'Fashion & Beauty',
   'Fitness & Health',
-  'Comedy & Entertainment'
+  'Comedy & Entertainment',
+  'Other'
 ];
 
 export const AuthPage: React.FC = () => {
@@ -59,6 +60,7 @@ export const AuthPage: React.FC = () => {
   const [infEmail, setInfEmail] = useState('');
   const [infPhone, setInfPhone] = useState('');
   const [infCategory, setInfCategory] = useState<Category>('Gaming');
+  const [infCustomCategory, setInfCustomCategory] = useState('');
   const [infBio, setInfBio] = useState('');
   const [infPassword, setInfPassword] = useState('');
 
@@ -124,12 +126,16 @@ export const AuthPage: React.FC = () => {
           showToast('Please fill in your creator details.');
           return;
         }
+        const finalCategory = (infCategory === 'Other' && infCustomCategory.trim()) 
+          ? (infCustomCategory.trim() as Category) 
+          : infCategory;
+
         const res = await registerInfluencer({
           name: infName,
           handle: infHandle,
           email: infEmail,
           phone: infPhone,
-          category: infCategory,
+          category: finalCategory,
           bio: infBio,
           password: infPassword
         });
@@ -571,7 +577,11 @@ export const AuthPage: React.FC = () => {
                           <label className="block text-slate-700 font-bold mb-1">Primary Category</label>
                           <select
                             value={infCategory}
-                            onChange={e => setInfCategory(e.target.value as Category)}
+                            onChange={e => {
+                              const val = e.target.value as Category;
+                              setInfCategory(val);
+                              if (val !== 'Other') setInfCustomCategory('');
+                            }}
                             className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none"
                           >
                             {CATEGORIES.map(c => (
@@ -592,6 +602,21 @@ export const AuthPage: React.FC = () => {
                           />
                         </div>
                       </div>
+
+                      {infCategory === 'Other' && (
+                        <div className="animate-fadeIn">
+                          <label className="block text-slate-700 font-bold mb-1">Specify Other Category</label>
+                          <input
+                            type="text"
+                            value={infCustomCategory}
+                            onChange={e => setInfCustomCategory(e.target.value)}
+                            placeholder="e.g. Photography, Cooking, Astrologer, Art..."
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-brand-500 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                            required
+                            autoFocus
+                          />
+                        </div>
+                      )}
 
                       <div>
                         <label className="block text-slate-700 font-bold mb-1">Email Address</label>
