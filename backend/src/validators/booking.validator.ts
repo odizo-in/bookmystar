@@ -15,12 +15,17 @@ export const lockSlotSchema = z.object({
 export const checkoutSchema = z.object({
   body: z.object({
     creatorId: z.string().min(1, 'Valid creator ID is required'),
-    scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date format must be YYYY-MM-DD'),
+    scheduledDate: z.string().min(1, 'Date is required'),
     scheduledTime: z.string().min(1, 'Time slot is required'),
-    callType: z.enum(['VIDEO', 'VOICE']),
-    durationMinutes: z.number().int().refine((val) => [10, 15, 30, 60].includes(val)),
+    callType: z.union([z.enum(['VIDEO', 'VOICE']), z.enum(['video', 'voice'])]).transform((v) => v.toUpperCase() as 'VIDEO' | 'VOICE'),
+    durationMinutes: z.number().int().min(5, 'Duration must be at least 5 minutes'),
     paymentMethod: z.string().default('upi'),
     notes: z.string().optional(),
+    fanId: z.string().optional(),
+    userName: z.string().optional(),
+    userEmail: z.string().optional(),
+    userPhone: z.string().optional(),
+    amount: z.number().optional(),
   }),
 });
 

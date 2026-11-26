@@ -22,9 +22,18 @@ interface RoomState {
 }
 
 const activeRooms: Map<string, RoomState> = new Map();
+let globalCallNamespace: any = null;
+
+export const broadcastBookingCreatedEvent = (booking: any) => {
+  if (globalCallNamespace) {
+    console.log(`[Call Socket] Server broadcasting booking:created for ${booking?.bookingRef}`);
+    globalCallNamespace.emit('booking:created', { booking });
+  }
+};
 
 export const setupCallSockets = (io: Server) => {
   const callNamespace = io.of('/calls');
+  globalCallNamespace = callNamespace;
 
   // Authenticate socket handshake using JWT with fallback for notification/alert listeners
   callNamespace.use((socket, next) => {

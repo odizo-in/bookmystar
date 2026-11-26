@@ -76,3 +76,45 @@ export const authenticateJwt = async (req: Request, res: Response, next: NextFun
     });
   }
 };
+
+export const optionalAuthenticateJwt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    let token = req.cookies?.[CONSTANTS.TOKEN_COOKIE_NAME];
+
+    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+
+    if (!token) {
+      return next();
+    }
+
+    const decoded = jwt.verify(token, ENV.JWT.ACCESS_SECRET) as {
+      id: string;
+      email: string;
+      role: 'FAN' | 'CREATOR' | 'ADMIN';
+      profileId?: string;
+    };
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      include: {
+        fanProfile: { select: { id: true } },
+        creatorProfile: { select: { id: true } },
+      },
+    });
+
+    if (user && user.status === 'ACTIVE') {
+      const profileId = user.role === 'FAN' ? user.fanProfile?.id : user.creatorProfile?.id;
+      req.user = {
+        id: user.id,
+        email: user.email,
+        role: user.role as 'FAN' | 'CREATOR' | 'ADMIN',
+        profileId,
+      };
+    }
+    next();
+  } catch {
+    next();
+  }
+};

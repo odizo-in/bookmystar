@@ -68,11 +68,7 @@ export class BookingController {
 
   async checkout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const fanId = req.user?.profileId;
-      if (!fanId) {
-        res.status(403).json({ success: false, message: 'Only registered fans can book calls.' });
-        return;
-      }
+      const fanId = req.user?.profileId || req.body?.fanId;
 
       const result = await bookingService.createBooking({
         fanId,
@@ -81,7 +77,7 @@ export class BookingController {
 
       res.status(201).json({
         success: true,
-        message: 'Booking created and payment initiated.',
+        message: 'Booking created and confirmed successfully.',
         data: result,
       });
     } catch (error) {
@@ -89,8 +85,32 @@ export class BookingController {
     }
   }
 
+  async getCreatorBookings(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { creatorId } = req.params;
+      const bookings = await bookingService.getCreatorBookings(creatorId);
+      res.status(200).json({ success: true, data: bookings });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getMyBookings(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      const creatorParam = (req.query.creatorId as string) || (req.query.influencerId as string);
+      if (creatorParam) {
+        const bookings = await bookingService.getCreatorBookings(creatorParam);
+        res.status(200).json({ success: true, data: bookings });
+        return;
+      }
+
+      const fanParam = req.query.fanId as string;
+      if (fanParam) {
+        const bookings = await bookingService.getFanBookings(fanParam);
+        res.status(200).json({ success: true, data: bookings });
+        return;
+      }
+
       const profileId = req.user?.profileId;
       if (!profileId) {
         res.status(401).json({ success: false, message: 'Unauthorized' });

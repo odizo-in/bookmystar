@@ -22,6 +22,7 @@ export const UserBookings: React.FC = () => {
   const {
     bookings,
     currentUser,
+    refreshBookings,
     startCall,
     cancelBooking,
     refundBooking,
@@ -33,6 +34,11 @@ export const UserBookings: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'all' | BookingStatus>('upcoming');
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
+
+  // Sync bookings on mount
+  React.useEffect(() => {
+    refreshBookings();
+  }, []);
 
   // Filter bookings for this logged-in user
   const userBookings = bookings.filter(b => isBookingForUser(b, currentUser));

@@ -20,10 +20,18 @@ class ApiClient {
   private async request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseURL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
-    const defaultHeaders: HeadersInit = {
+    const defaultHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     };
+
+    // Attach Bearer token if saved in local session
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('bms_access_token');
+      if (token) {
+        defaultHeaders['Authorization'] = `Bearer ${token}`;
+      }
+    }
 
     const config: RequestInit = {
       ...options,
@@ -97,9 +105,14 @@ export const bookingApi = {
   lockSlot: (payload: any) => api.post('/bookings/lock-slot', payload),
   releaseSlot: (payload: any) => api.post('/bookings/release-slot', payload),
   calculatePrice: (creatorId: string, callType: string, duration: number) =>
-    api.get(`/bookings/calculate-price?creatorId=${creatorId}&callType=${callType}&durationMinutes=${duration}`),
+    api.get(`/bookings/calculate-price?creatorId=${encodeURIComponent(creatorId)}&callType=${callType}&durationMinutes=${duration}`),
   checkout: (payload: any) => api.post('/bookings/checkout', payload),
-  getMyBookings: () => api.get('/bookings/my-bookings'),
+  getCreatorBookings: (creatorId: string) =>
+    api.get(`/bookings/creator/${encodeURIComponent(creatorId)}`).catch(() => api.get(`/bookings/my-bookings?creatorId=${encodeURIComponent(creatorId)}`)),
+  getMyBookings: (params?: Record<string, string>) => {
+    const query = params ? '?' + new URLSearchParams(params).toString() : '';
+    return api.get(`/bookings/my-bookings${query}`);
+  },
 };
 
 export const callApi = {

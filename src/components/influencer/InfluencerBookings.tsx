@@ -19,7 +19,8 @@ import {
   FileText,
   Volume2,
   VolumeX,
-  Sparkles
+  Sparkles,
+  RotateCw
 } from 'lucide-react';
 import { InvoiceModal } from '../modals/InvoiceModal';
 
@@ -27,6 +28,7 @@ export const InfluencerBookings: React.FC = () => {
   const {
     currentInfluencer,
     bookings,
+    refreshBookings,
     startCall,
     cancelBooking,
     showToast,
@@ -40,6 +42,26 @@ export const InfluencerBookings: React.FC = () => {
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
   const [ringingSeconds, setRingingSeconds] = useState(0);
   const [isRingtoneMuted, setIsRingtoneMuted] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Sync bookings from backend on component mount
+  useEffect(() => {
+    if (currentInfluencer) {
+      refreshBookings(currentInfluencer.id || currentInfluencer.handle);
+    }
+  }, [currentInfluencer?.id, currentInfluencer?.handle]);
+
+  const handleManualSync = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBookings(currentInfluencer?.id || currentInfluencer?.handle);
+      showToast('Live bookings synchronized with database.');
+    } catch {
+      showToast('Error syncing bookings.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const creatorBookings = bookings.filter(b => isBookingForInfluencer(b, currentInfluencer));
 
@@ -172,6 +194,16 @@ export const InfluencerBookings: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            onClick={handleManualSync}
+            disabled={isRefreshing}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            title="Refresh bookings from server"
+          >
+            <RotateCw className={`w-3.5 h-3.5 text-brand-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Syncing...' : 'Sync Database'}</span>
+          </button>
+
           <div className="px-4 py-2 rounded-xl bg-white border border-slate-200/90 shadow-sm ring-1 ring-slate-900/5 text-xs">
             <span className="text-slate-500 font-medium">Total Bookings: </span>
             <span className="font-extrabold text-brand-600">{creatorBookings.length}</span>

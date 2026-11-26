@@ -28,7 +28,7 @@ import {
 } from '../data/mockData';
 import { authApi, marketplaceApi, bookingApi, adminApi } from '../services/api';
 import { callSignal } from '../services/callSignal';
-import { isBookingForInfluencer, isBookingForUser } from '../utils/bookingUtils';
+import { isBookingForInfluencer, isBookingForUser, mapBackendBookingToFrontend } from '../utils/bookingUtils';
 
 interface BookingCheckoutFlow {
   influencer: InfluencerProfile;
@@ -106,6 +106,7 @@ interface AppContextType {
     amount: number;
     paymentMethod: 'upi' | 'card' | 'netbanking';
   }) => Promise<Booking>;
+  refreshBookings: (creatorIdOverride?: string) => Promise<void>;
 
   cancelBooking: (bookingId: string, reason: string) => void;
   refundBooking: (bookingId: string, reason: string) => void;
@@ -448,16 +449,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Cross-tab real-time booking synchronization
     const unsubBooking = callSignal.onBookingCreated((newBooking) => {
       console.log('[AppContext] Real-time booking received from another tab:', newBooking.bookingRef);
+      const mapped = mapBackendBookingToFrontend(newBooking);
       setBookings(prev => {
-        if (prev.some(b => b.id === newBooking.id || b.bookingRef === newBooking.bookingRef)) {
+        if (prev.some(b => b.id === mapped.id || b.bookingRef === mapped.bookingRef)) {
           return prev;
         }
-        return [newBooking, ...prev];
+        return [mapped, ...prev];
       });
 
       if (currentRole === 'influencer' && currentInfluencer) {
-        if (isBookingForInfluencer(newBooking, currentInfluencer)) {
-          showToast(`New Fan Booking: ${newBooking.userName} booked a ${newBooking.callType} session!`);
+        if (isBookingForInfluencer(mapped, currentInfluencer)) {
+          showToast(`New Fan Booking: ${mapped.userName} booked a ${mapped.callType} session!`);
         }
       }
     });
@@ -665,6 +667,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveView('explore');
     navigate('/fan/dashboard');
 
+    // Authenticate with live backend session
+    authApi.login({
+      email: foundUser.email,
+      password: password || 'Password@123',
+    }).then((res: any) => {
+      const token = res?.tokens?.accessToken || res?.data?.tokens?.accessToken;
+      if (token) {
+        localStorage.setItem('bms_access_token', token);
+      }
+      refreshBookings();
+    }).catch(() => {
+      refreshBookings();
+    });
+
     showToast(`Welcome back, ${foundUser.name}!`);
     return { success: true };
   };
@@ -712,6 +728,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentAdmin(null);
     setActiveView('dashboard');
     navigate('/influencer/dashboard');
+
+    // Authenticate creator with live backend session
+    authApi.login({
+      email: foundInf.email || foundInf.handle,
+      password: password || 'Password@123',
+    }).then((res: any) => {
+      const token = res?.tokens?.accessToken || res?.data?.tokens?.accessToken;
+      if (token) {
+        localStorage.setItem('bms_access_token', token);
+      }
+      refreshBookings(foundInf.id || foundInf.handle);
+    }).catch(() => {
+      refreshBookings(foundInf.id || foundInf.handle);
+    });
 
     showToast(`Welcome to Creator Studio, ${foundInf.name}!`);
     return { success: true };
@@ -815,6 +845,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 6. Logout
   const logout = () => {
     const wasAdmin = currentRole === 'admin';
+    localStorage.removeItem('bms_access_token');
     setIsAuthenticated(false);
     setCurrentRole(null);
     setCurrentUser(null);
@@ -876,6 +907,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCheckoutFlow(null);
   };
 
+  // Live Database Booking Synchronization
+  const refreshBookings = async (creatorIdOverride?: string) => {
+    try {
+      const targetCreatorId = creatorIdOverride || currentInfluencer?.id || currentInfluencer?.handle;
+      if (targetCreatorId) {
+        const res = await bookingApi.getCreatorBookings(targetCreatorId);
+        const rawList = Array.isArray(res) ? res : res?.data || [];
+        if (Array.isArray(rawList) && rawList.length > 0) {
+          const mapped = rawList.map(mapBackendBookingToFrontend);
+          setBookings(prev => {
+            const liveRefs = new Set(mapped.map(m => m.bookingRef));
+            const existingNonClashing = prev.filter(p => !liveRefs.has(p.bookingRef));
+            const merged = [...mapped, ...existingNonClashing];
+            try {
+              localStorage.setItem('bms_bookings', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+          return;
+        }
+      }
+
+      if (currentRole === 'user' && currentUser) {
+        const res = await bookingApi.getMyBookings();
+        const rawList = Array.isArray(res) ? res : res?.data || [];
+        if (Array.isArray(rawList) && rawList.length > 0) {
+          const mapped = rawList.map(mapBackendBookingToFrontend);
+          setBookings(prev => {
+            const liveRefs = new Set(mapped.map(m => m.bookingRef));
+            const existingNonClashing = prev.filter(p => !liveRefs.has(p.bookingRef));
+            const merged = [...mapped, ...existingNonClashing];
+            try {
+              localStorage.setItem('bms_bookings', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
+      }
+    } catch (err: any) {
+      console.log('[AppContext] Resilient booking refresh notice:', err?.message);
+    }
+  };
+
+  // Auto-synchronize live bookings from backend on session mount and role/creator switch
+  useEffect(() => {
+    if (currentInfluencer) {
+      refreshBookings(currentInfluencer.id || currentInfluencer.handle);
+    } else if (currentUser) {
+      refreshBookings();
+    }
+  }, [currentInfluencer?.id, currentInfluencer?.handle, currentUser?.id]);
+
   // Booking Flow
   const createBooking = async (details: {
     influencerId: string;
@@ -886,43 +969,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     amount: number;
     paymentMethod: 'upi' | 'card' | 'netbanking';
   }): Promise<Booking> => {
-    const influencer = influencers.find(i => i.id === details.influencerId);
-    if (!influencer) throw new Error('Influencer not found');
-
+    const influencer = influencers.find(i => i.id === details.influencerId || i.handle === details.influencerId) || influencers[0];
     const activeUser = currentUser || users[0];
-    const commRate = settings.commissionRate / 100;
-    const commAmount = parseFloat((details.amount * commRate).toFixed(2));
-    const netEarnings = parseFloat((details.amount - commAmount).toFixed(2));
-    const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-    const bookingRef = `BMS-${randomSuffix}`;
 
-    const newBooking: Booking = {
-      id: `bkg-${Date.now()}`,
-      bookingRef,
-      userId: activeUser.id,
-      userName: activeUser.name,
-      userAvatar: activeUser.avatar,
-      userEmail: activeUser.email,
-      userPhone: activeUser.phone,
-      influencerId: influencer.id,
-      influencerName: influencer.name,
-      influencerAvatar: influencer.avatar,
-      influencerCategory: influencer.category,
-      callType: details.callType,
-      durationMinutes: details.durationMinutes,
-      scheduledDate: details.scheduledDate,
-      scheduledTime: details.scheduledTime,
-      amount: details.amount,
-      commissionRate: commRate,
-      commissionAmount: commAmount,
-      influencerEarnings: netEarnings,
-      paymentStatus: 'success',
-      bookingStatus: 'upcoming',
-      paymentMethod: details.paymentMethod,
-      transactionId: `TXN-${details.paymentMethod.toUpperCase()}-${Math.floor(1000000 + Math.random() * 9000000)}`,
-      paidAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      meetingUrl: `https://bookmystar.live/room/${bookingRef}`
-    };
+    let newBooking: Booking;
+
+    try {
+      // 1. Save directly into MongoDB database via backend API
+      const res = await bookingApi.checkout({
+        creatorId: influencer.id || influencer.handle,
+        callType: details.callType.toUpperCase(),
+        durationMinutes: details.durationMinutes,
+        scheduledDate: details.scheduledDate,
+        scheduledTime: details.scheduledTime,
+        paymentMethod: details.paymentMethod,
+        userName: activeUser.name,
+        userEmail: activeUser.email,
+        userPhone: activeUser.phone,
+        amount: details.amount,
+      });
+
+      const raw = res?.booking || res?.data?.booking || res;
+      newBooking = mapBackendBookingToFrontend(raw);
+      // Ensure influencer metadata is retained
+      if (!newBooking.influencerName || newBooking.influencerName === 'Creator') {
+        newBooking.influencerName = influencer.name;
+        newBooking.influencerAvatar = influencer.avatar;
+        newBooking.influencerCategory = influencer.category;
+      }
+    } catch (apiErr: any) {
+      console.warn('[AppContext] API checkout fallback to local booking:', apiErr?.message);
+      const randomSuffix = Math.floor(10000 + Math.random() * 90000);
+      const bookingRef = `BMS-${randomSuffix}`;
+      const commRate = settings.commissionRate / 100;
+      const commAmount = parseFloat((details.amount * commRate).toFixed(2));
+      const netEarnings = parseFloat((details.amount - commAmount).toFixed(2));
+
+      newBooking = {
+        id: `bkg-${Date.now()}`,
+        bookingRef,
+        userId: activeUser.id,
+        userName: activeUser.name,
+        userAvatar: activeUser.avatar,
+        userEmail: activeUser.email,
+        userPhone: activeUser.phone,
+        influencerId: influencer.id,
+        influencerName: influencer.name,
+        influencerAvatar: influencer.avatar,
+        influencerCategory: influencer.category,
+        callType: details.callType,
+        durationMinutes: details.durationMinutes,
+        scheduledDate: details.scheduledDate,
+        scheduledTime: details.scheduledTime,
+        amount: details.amount,
+        commissionRate: commRate,
+        commissionAmount: commAmount,
+        influencerEarnings: netEarnings,
+        paymentStatus: 'success',
+        bookingStatus: 'upcoming',
+        paymentMethod: details.paymentMethod,
+        transactionId: `TXN-${details.paymentMethod.toUpperCase()}-${Math.floor(1000000 + Math.random() * 9000000)}`,
+        paidAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+        meetingUrl: `https://bookmystar.live/room/${bookingRef}`
+      };
+    }
 
     setBookings(prev => {
       const updated = [newBooking, ...prev.filter(b => b.id !== newBooking.id && b.bookingRef !== newBooking.bookingRef)];
@@ -935,15 +1045,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Real-time broadcast to all open tabs and devices
     callSignal.broadcastBookingCreated(newBooking);
 
-    // Background sync with live backend
-    bookingApi.checkout({
-      creatorId: details.influencerId,
-      callType: details.callType.toUpperCase(),
-      durationMinutes: details.durationMinutes,
-      scheduledDate: details.scheduledDate,
-      scheduledTime: details.scheduledTime,
-      paymentMethod: details.paymentMethod,
-    }).catch(() => {});
+    const earnedAmount = newBooking.influencerEarnings;
 
     setUsers(prev => prev.map(u => {
       if (u.id === activeUser.id) {
@@ -960,15 +1062,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (inf.id === details.influencerId) {
         return {
           ...inf,
-          totalEarnings: inf.totalEarnings + netEarnings,
-          todayEarnings: inf.todayEarnings + netEarnings,
-          pendingBalance: inf.pendingBalance + netEarnings
+          totalEarnings: inf.totalEarnings + earnedAmount,
+          todayEarnings: inf.todayEarnings + earnedAmount,
+          pendingBalance: inf.pendingBalance + earnedAmount
         };
       }
       return inf;
     }));
 
-    showToast(`Booking ${bookingRef} confirmed successfully!`);
+    showToast(`Booking ${newBooking.bookingRef} confirmed successfully!`);
     return newBooking;
   };
 
@@ -1455,6 +1557,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         openCheckout,
         closeCheckout,
         createBooking,
+        refreshBookings,
         cancelBooking,
         refundBooking,
         updateUserProfile,
