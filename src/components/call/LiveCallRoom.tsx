@@ -84,12 +84,14 @@ export const LiveCallRoom: React.FC = () => {
       onRemoteStream: (stream) => {
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = stream;
+          remoteVideoRef.current.play().catch(() => {});
         }
         if (remoteAudioRef.current) {
           remoteAudioRef.current.srcObject = stream;
+          remoteAudioRef.current.play().catch(() => {});
         }
         const videoTracks = stream.getVideoTracks();
-        setHasRemoteVideo(videoTracks.length > 0 && videoTracks[0].enabled);
+        setHasRemoteVideo(videoTracks.length > 0);
         setCallStatus('connected');
       },
       onConnectionStatus: (status) => {
@@ -412,7 +414,7 @@ export const LiveCallRoom: React.FC = () => {
                   ref={remoteVideoRef}
                   autoPlay
                   playsInline
-                  className={`w-full h-full object-cover filter brightness-95 ${(!hasRemoteVideo || remotePeerVideoOff) ? 'hidden' : 'block'}`}
+                  className={`w-full h-full object-cover filter brightness-95 transition-opacity duration-300 ${(!hasRemoteVideo || remotePeerVideoOff) ? 'opacity-0' : 'opacity-100'}`}
                 />
 
                 {/* Remote Avatar Fallback when peer video is off or connecting */}

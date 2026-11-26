@@ -37,34 +37,39 @@ export const setupCallSockets = (io: Server) => {
 
   // Authenticate socket handshake using JWT with fallback for notification/alert listeners
   callNamespace.use((socket, next) => {
-    const token = socket.handshake.auth?.token || socket.handshake.headers?.token;
+    const auth = socket.handshake.auth || {};
+    let decoded: any = {};
+    const token = auth.token || socket.handshake.headers?.token;
     if (token) {
       try {
-        const decoded = jwt.verify(token as string, ENV.JWT.ACCESS_SECRET) as any;
-        socket.data.user = decoded;
-        return next();
+        decoded = jwt.verify(token as string, ENV.JWT.ACCESS_SECRET) as any;
       } catch {
         // Fallback for dev / expired token
       }
     }
 
-    const auth = socket.handshake.auth || {};
     socket.data.user = {
-      userId: auth.userId || socket.id,
-      influencerId: auth.influencerId,
-      role: auth.role || 'user',
+      userId: decoded?.id || decoded?.userId || auth.userId || socket.id,
+      influencerId: decoded?.profileId || auth.influencerId,
+      role: auth.role || (decoded?.role ? String(decoded.role).toLowerCase() : 'user'),
       roomName: auth.roomName,
       bookingRef: auth.bookingRef,
       durationMinutes: auth.durationMinutes || 15,
+      ...(decoded || {}),
+      // Always preserve WebRTC room params from handshake auth
+      ...(auth.roomName ? { roomName: auth.roomName } : {}),
+      ...(auth.bookingRef ? { bookingRef: auth.bookingRef } : {}),
+      ...(auth.influencerId ? { influencerId: auth.influencerId } : {}),
+      ...(auth.userId ? { userId: auth.userId } : {}),
     };
     next();
   });
 
   callNamespace.on('connection', (socket: Socket) => {
     const user = socket.data.user || {};
-    const roomName = user?.roomName;
-    const bookingRef = user?.bookingRef;
-    const durationMinutes = user?.durationMinutes || 15;
+    const roomName = user?.roomName || socket.handshake.auth?.roomName;
+    const bookingRef = user?.bookingRef || socket.handshake.auth?.bookingRef;
+    const durationMinutes = user?.durationMinutes || socket.handshake.auth?.durationMinutes || 15;
     const influencerId = socket.handshake.auth?.influencerId || user?.influencerId;
 
     // Join creator alert room if influencer
@@ -143,8 +148,14 @@ export const setupCallSockets = (io: Server) => {
       console.log(`[Call Socket] Reconnection grace timer cleared for room: ${roomName}`);
     }
 
+    // Clean up any stale participant entry with the same userId or same socketId
+    for (const [sId, p] of room.participants.entries()) {
+      if (p.userId === user.userId || sId === socket.id) {
+        room.participants.delete(sId);
+      }
+    }
+
     // Prevent unauthorized 3rd participant from joining a 1-to-1 session
-    const existingPeer = Array.from(room.participants.values()).find(p => p.userId !== user.userId);
     if (room.participants.size >= 2 && !room.participants.has(socket.id)) {
       socket.emit('call:error', { message: 'Call room is at maximum capacity (1-to-1 session).' });
       socket.disconnect();

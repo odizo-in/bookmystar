@@ -421,7 +421,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubIncoming = callSignal.onIncomingCall((call) => {
       console.log('[AppContext] Real-time incoming call received for booking:', call.booking.bookingRef);
       if (currentRole === 'influencer' && currentInfluencer) {
-        if (call.booking.influencerId === currentInfluencer.id) {
+        if (isBookingForInfluencer(call.booking, currentInfluencer)) {
           setIncomingCall({
             booking: call.booking,
             initiatedAt: call.initiatedAt,
