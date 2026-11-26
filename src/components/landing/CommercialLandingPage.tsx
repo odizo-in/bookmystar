@@ -74,8 +74,8 @@ export const CommercialLandingPage: React.FC = () => {
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
 
   // Form Fields
-  const [identifier, setIdentifier] = useState('aarav.sharma@gmail.com');
-  const [password, setPassword] = useState('password123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // User Reg Fields
@@ -129,13 +129,8 @@ export const CommercialLandingPage: React.FC = () => {
   const handleRoleSwitch = (role: 'user' | 'influencer') => {
     setActiveRoleTab(role);
     setAuthMode('signin');
-    if (role === 'user') {
-      setIdentifier('aarav.sharma@gmail.com');
-      setPassword('password123');
-    } else {
-      setIdentifier('@vortex_esports');
-      setPassword('creator123');
-    }
+    setIdentifier('');
+    setPassword('');
   };
 
   const openAuthWithRole = (role: 'user' | 'influencer', mode: 'signin' | 'signup' = 'signin') => {
@@ -145,17 +140,17 @@ export const CommercialLandingPage: React.FC = () => {
   };
 
   // Submit Sign In
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activeRoleTab === 'user') {
-      const res = loginUser(identifier, password);
+      const res = await loginUser(identifier, password);
       if (res.success) {
         setIsAuthModalOpen(false);
       } else if (res.message) {
         showToast(res.message);
       }
     } else {
-      const res = loginInfluencer(identifier, password);
+      const res = await loginInfluencer(identifier, password);
       if (res.success) {
         setIsAuthModalOpen(false);
       } else if (res.message) {
@@ -165,18 +160,18 @@ export const CommercialLandingPage: React.FC = () => {
   };
 
   // Submit Sign Up
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activeRoleTab === 'user') {
       if (!regName.trim() || !regEmail.trim()) {
         showToast('Please provide your name and email.');
         return;
       }
-      const res = registerUser({
+      const res = await registerUser({
         name: regName,
         email: regEmail,
-        phone: regPhone || '+91 98000 12345',
-        password: regPassword || 'password123'
+        phone: regPhone,
+        password: regPassword
       });
       if (res.success) setIsAuthModalOpen(false);
     } else {
@@ -184,14 +179,14 @@ export const CommercialLandingPage: React.FC = () => {
         showToast('Please fill in all creator details.');
         return;
       }
-      const res = registerInfluencer({
+      const res = await registerInfluencer({
         name: infName,
         handle: infHandle,
         email: infEmail,
-        phone: infPhone || '+91 99000 54321',
+        phone: infPhone,
         category: infCategory,
         bio: infBio,
-        password: infPassword || 'creator123'
+        password: infPassword
       });
       if (res.success) setIsAuthModalOpen(false);
     }
@@ -853,7 +848,7 @@ export const CommercialLandingPage: React.FC = () => {
                       type="text"
                       value={identifier}
                       onChange={e => setIdentifier(e.target.value)}
-                      placeholder={activeRoleTab === 'user' ? "aarav.sharma@gmail.com or +91..." : "@vortex_esports or creator@mail..."}
+                      placeholder={activeRoleTab === 'user' ? "e.g. yourname@example.com or phone" : "e.g. @your_handle or email"}
                       className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white text-xs font-medium"
                       required
                     />

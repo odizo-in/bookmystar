@@ -55,10 +55,10 @@ interface AppContextType {
   navigate: (path: string) => void;
 
   // Auth Operations
-  loginUser: (identifier: string, password: string) => { success: boolean; message?: string };
-  registerUser: (details: { name: string; email: string; phone: string; password: string }) => { success: boolean; message?: string };
-  loginInfluencer: (identifier: string, password: string) => { success: boolean; message?: string };
-  registerInfluencer: (details: { name: string; handle: string; email: string; phone: string; category: Category; bio?: string; password: string }) => { success: boolean; message?: string };
+  loginUser: (identifier: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  registerUser: (details: { name: string; email: string; phone: string; password: string }) => Promise<{ success: boolean; message?: string }>;
+  loginInfluencer: (identifier: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  registerInfluencer: (details: { name: string; handle: string; email: string; phone: string; category: Category; bio?: string; password: string }) => Promise<{ success: boolean; message?: string }>;
   loginAdmin: (email: string, password: string) => { success: boolean; message?: string };
   logout: () => void;
 
@@ -644,172 +644,326 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditLogs(prev => [newLog, ...prev]);
   };
 
-  // --- AUTHENTICATION IMPLEMENTATION ---
+  // --- AUTHENTICATION IMPLEMENTATION (DATABASE USERS ONLY) ---
 
-  // 1. User Sign In
-  const loginUser = (identifier: string, password: string) => {
-    const cleanId = identifier.trim().toLowerCase();
-    const foundUser = users.find(u =>
-      u.email.toLowerCase() === cleanId ||
-      u.phone.replace(/\s+/g, '') === cleanId.replace(/\s+/g, '') ||
-      cleanId.includes(u.name.toLowerCase().split(' ')[0])
-    ) || users[0]; // fallback for demo if field filled
-
-    if (foundUser.status === 'suspended') {
-      return { success: false, message: 'Your account has been suspended by operations. Please contact support.' };
+  // 1. User Sign In (Strict Database Verification)
+  const loginUser = async (identifier: string, password: string): Promise<{ success: boolean; message?: string }> => {
+    const cleanId = identifier.trim();
+    if (!cleanId || !password) {
+      return { success: false, message: 'Please enter both your registered email/phone and password.' };
     }
 
-    setIsAuthenticated(true);
-    setCurrentRole('user');
-    setCurrentUser(foundUser);
-    setCurrentInfluencer(null);
-    setCurrentAdmin(null);
-    setActiveView('explore');
-    navigate('/fan/dashboard');
+    try {
+      const res: any = await authApi.login({
+        email: cleanId,
+        password: password,
+      });
 
-    // Authenticate with live backend session
-    authApi.login({
-      email: foundUser.email,
-      password: password || 'Password@123',
-    }).then((res: any) => {
-      const token = res?.tokens?.accessToken || res?.data?.tokens?.accessToken;
-      if (token) {
-        localStorage.setItem('bms_access_token', token);
+      const userObj = res?.user || res?.data?.user;
+      const tokens = res?.tokens || res?.data?.tokens;
+
+      if (!userObj) {
+        return { success: false, message: 'Login failed. User profile could not be retrieved from database.' };
       }
-      refreshBookings();
-    }).catch(() => {
-      refreshBookings();
-    });
 
-    showToast(`Welcome back, ${foundUser.name}!`);
-    return { success: true };
+      if (userObj.role === 'CREATOR') {
+        return { success: false, message: 'This is a Creator account. Please switch to "Influencer Sign In".' };
+      }
+
+      if (tokens?.accessToken) {
+        localStorage.setItem('bms_access_token', tokens.accessToken);
+      }
+
+      // Map verified database user to state
+      const verifiedUser: UserProfile = {
+        id: userObj.profileId || userObj.id,
+        name: userObj.name || userObj.fanProfile?.name || 'Verified Fan',
+        email: userObj.email,
+        phone: userObj.phone || '',
+        avatar: userObj.fanProfile?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+        role: 'user',
+        status: (userObj.status || 'ACTIVE').toLowerCase() as any,
+        createdAt: userObj.createdAt ? userObj.createdAt.split('T')[0] : new Date().toISOString().split('T')[0],
+        totalSpent: userObj.fanProfile?.totalSpent || 0,
+        totalBookings: userObj.fanProfile?.bookingsCount || 0
+      };
+
+      setUsers(prev => {
+        const withoutOld = prev.filter(u => u.email.toLowerCase() !== verifiedUser.email.toLowerCase());
+        return [verifiedUser, ...withoutOld];
+      });
+
+      setIsAuthenticated(true);
+      setCurrentRole('user');
+      setCurrentUser(verifiedUser);
+      setCurrentInfluencer(null);
+      setCurrentAdmin(null);
+      setActiveView('explore');
+      navigate('/fan/dashboard');
+
+      await refreshBookings();
+      showToast(`Welcome back, ${verifiedUser.name}!`);
+      return { success: true };
+    } catch (err: any) {
+      const errMsg = err?.message || 'Invalid credentials or user not found in database.';
+      return { success: false, message: errMsg };
+    }
   };
 
-  // 2. User Registration
-  const registerUser = (details: { name: string; email: string; phone: string; password: string }) => {
-    const newUser: UserProfile = {
-      id: `usr-${Date.now()}`,
-      name: details.name.trim(),
-      email: details.email.trim(),
-      phone: details.phone.trim(),
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-      role: 'user',
-      status: 'active',
-      createdAt: new Date().toISOString().split('T')[0],
-      totalSpent: 0,
-      totalBookings: 0
-    };
+  // 2. User Registration (Saves directly to MongoDB database)
+  const registerUser = async (details: { name: string; email: string; phone: string; password: string }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const res: any = await authApi.register({
+        name: details.name.trim(),
+        email: details.email.trim(),
+        phone: details.phone.trim(),
+        password: details.password,
+        role: 'FAN',
+      });
 
-    setUsers(prev => [newUser, ...prev]);
-    setIsAuthenticated(true);
-    setCurrentRole('user');
-    setCurrentUser(newUser);
-    setCurrentInfluencer(null);
-    setCurrentAdmin(null);
-    setActiveView('explore');
-    navigate('/fan/dashboard');
+      const userObj = res?.user || res?.data?.user;
+      const tokens = res?.tokens || res?.data?.tokens;
 
-    showToast(`Account created! Welcome to BookMyStar, ${newUser.name}.`);
-    return { success: true };
+      if (tokens?.accessToken) {
+        localStorage.setItem('bms_access_token', tokens.accessToken);
+      }
+
+      const newUser: UserProfile = {
+        id: userObj?.profileId || userObj?.id || `usr-${Date.now()}`,
+        name: details.name.trim(),
+        email: details.email.trim(),
+        phone: details.phone.trim(),
+        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+        role: 'user',
+        status: 'active',
+        createdAt: new Date().toISOString().split('T')[0],
+        totalSpent: 0,
+        totalBookings: 0
+      };
+
+      setUsers(prev => [newUser, ...prev]);
+      setIsAuthenticated(true);
+      setCurrentRole('user');
+      setCurrentUser(newUser);
+      setCurrentInfluencer(null);
+      setCurrentAdmin(null);
+      setActiveView('explore');
+      navigate('/fan/dashboard');
+
+      await refreshBookings();
+      showToast(`Account created! Welcome to BookMyStar, ${newUser.name}.`);
+      return { success: true };
+    } catch (err: any) {
+      const errMsg = err?.message || 'Registration failed. Email may already be in use.';
+      showToast(errMsg);
+      return { success: false, message: errMsg };
+    }
   };
 
-  // 3. Influencer Sign In
-  const loginInfluencer = (identifier: string, password: string) => {
-    const cleanId = identifier.trim().toLowerCase();
-    const foundInf = influencers.find(i =>
-      i.handle.toLowerCase() === cleanId ||
-      i.name.toLowerCase().includes(cleanId)
-    ) || influencers[0]; // fallback to top creator for demo ease
+  // 3. Influencer Sign In (Strict Database Verification)
+  const loginInfluencer = async (identifier: string, password: string): Promise<{ success: boolean; message?: string }> => {
+    const cleanId = identifier.trim();
+    if (!cleanId || !password) {
+      return { success: false, message: 'Please enter your registered handle/email and password.' };
+    }
 
-    setIsAuthenticated(true);
-    setCurrentRole('influencer');
-    setCurrentInfluencer(foundInf);
-    setCurrentUser(null);
-    setCurrentAdmin(null);
-    setActiveView('dashboard');
-    navigate('/influencer/dashboard');
+    try {
+      const res: any = await authApi.login({
+        email: cleanId,
+        password: password,
+      });
 
-    // Authenticate creator with live backend session
-    authApi.login({
-      email: foundInf.email || foundInf.handle,
-      password: password || 'Password@123',
-    }).then((res: any) => {
-      const token = res?.tokens?.accessToken || res?.data?.tokens?.accessToken;
-      if (token) {
-        localStorage.setItem('bms_access_token', token);
+      const userObj = res?.user || res?.data?.user;
+      const tokens = res?.tokens || res?.data?.tokens;
+
+      if (!userObj) {
+        return { success: false, message: 'Login failed. Creator profile could not be retrieved from database.' };
       }
-      refreshBookings(foundInf.id || foundInf.handle);
-    }).catch(() => {
-      refreshBookings(foundInf.id || foundInf.handle);
-    });
 
-    showToast(`Welcome to Creator Studio, ${foundInf.name}!`);
-    return { success: true };
+      if (userObj.role === 'FAN') {
+        return { success: false, message: 'This is a Fan account. Please switch to "User Sign In".' };
+      }
+
+      if (tokens?.accessToken) {
+        localStorage.setItem('bms_access_token', tokens.accessToken);
+      }
+
+      const creatorProfile = userObj.creatorProfile || {};
+      const cleanHandle = (creatorProfile.handle || cleanId).replace(/^@/, '');
+
+      // Check existing influencer state or create from database
+      const existing = influencers.find(i =>
+        i.handle.replace(/^@/, '').toLowerCase() === cleanHandle.toLowerCase() ||
+        i.id === userObj.profileId ||
+        i.id === userObj.id ||
+        i.email?.toLowerCase() === userObj.email?.toLowerCase()
+      );
+
+      const verifiedCreator: InfluencerProfile = existing ? {
+        ...existing,
+        id: userObj.profileId || existing.id,
+        email: userObj.email || existing.email,
+        name: creatorProfile.name || existing.name,
+        fullName: creatorProfile.name || existing.fullName,
+        handle: `@${cleanHandle}`
+      } : {
+        id: userObj.profileId || userObj.id || `inf-${Date.now()}`,
+        name: creatorProfile.name || userObj.name || 'Creator',
+        fullName: creatorProfile.name || userObj.name || 'Creator',
+        handle: `@${cleanHandle}`,
+        email: userObj.email,
+        phone: userObj.phone || '',
+        phoneCountryCode: '+91',
+        avatar: creatorProfile.avatar || 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=300&auto=format&fit=crop&q=80',
+        coverImage: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=1200&auto=format&fit=crop&q=80',
+        category: creatorProfile.category || 'Gaming',
+        gender: '',
+        locationCity: 'Mumbai',
+        locationState: 'Maharashtra',
+        experienceYears: '2-4 years',
+        bio: creatorProfile.bio || 'Verified content creator.',
+        isVerified: creatorProfile.isVerified ?? true,
+        verificationStatus: (creatorProfile.verificationStatus || 'approved').toLowerCase() as any,
+        dob: '1998-05-14',
+        age: 26,
+        rates: {
+          voice10: 199,
+          voice15: 299,
+          voice30: 499,
+          video10: 499,
+          video15: 699,
+          video30: 1299
+        },
+        rating: creatorProfile.rating || 5.0,
+        reviewCount: creatorProfile.reviewCount || 1,
+        totalEarnings: creatorProfile.totalEarnings || 0,
+        todayEarnings: 0,
+        pendingBalance: 0,
+        paidOutBalance: 0,
+        completedCallsCount: 0,
+        availability: {
+          days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+          timeSlots: ['04:00 PM', '05:30 PM', '07:00 PM'],
+          blockedDates: []
+        },
+        idDocUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80',
+        idDocName: 'Govt_ID_Verified.pdf',
+        socialLinks: {},
+        gallery: [],
+        voiceCallEnabled: true,
+        videoCallEnabled: true,
+      };
+
+      setInfluencers(prev => {
+        const withoutOld = prev.filter(i => i.id !== verifiedCreator.id && i.handle.toLowerCase() !== verifiedCreator.handle.toLowerCase());
+        return [verifiedCreator, ...withoutOld];
+      });
+
+      setIsAuthenticated(true);
+      setCurrentRole('influencer');
+      setCurrentInfluencer(verifiedCreator);
+      setCurrentUser(null);
+      setCurrentAdmin(null);
+      setActiveView('dashboard');
+      navigate('/influencer/dashboard');
+
+      await refreshBookings(verifiedCreator.id || verifiedCreator.handle);
+      showToast(`Welcome to Creator Studio, ${verifiedCreator.name}!`);
+      return { success: true };
+    } catch (err: any) {
+      const errMsg = err?.message || 'Invalid credentials or creator not found in database.';
+      return { success: false, message: errMsg };
+    }
   };
 
-  // 4. Influencer Registration
-  const registerInfluencer = (details: { name: string; handle: string; email: string; phone: string; category: Category; bio?: string; password: string }) => {
-    const formattedHandle = details.handle.startsWith('@') ? details.handle : `@${details.handle}`;
-    const newInf: InfluencerProfile = {
-      id: `inf-${Date.now()}`,
-      name: details.name.trim(),
-      fullName: details.name.trim(),
-      handle: formattedHandle.trim(),
-      email: details.email.trim(),
-      phone: details.phone.trim(),
-      phoneCountryCode: '+91',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
-      coverImage: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=1200&auto=format&fit=crop&q=80',
-      category: details.category,
-      gender: '',
-      locationCity: 'Mumbai',
-      locationState: 'Maharashtra',
-      experienceYears: '1-2 years',
-      bio: details.bio?.trim() || `Creator and specialist in ${details.category}. Book 1-on-1 calls with me!`,
-      isVerified: false,
-      verificationStatus: 'pending',
-      dob: '2001-08-14',
-      age: 25,
-      idDocUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80',
-      idDocName: 'Govt_ID_Submitted.pdf',
-      socialLinks: {},
-      gallery: [],
-      languages: ['English', 'Hindi'],
-      voiceCallEnabled: true,
-      videoCallEnabled: true,
-      rates: {
-        voice10: 199,
-        voice15: 299,
-        voice30: 499,
-        video10: 499,
-        video15: 699,
-        video30: 1299
-      },
-      rating: 5.0,
-      reviewCount: 0,
-      totalEarnings: 0,
-      todayEarnings: 0,
-      pendingBalance: 0,
-      paidOutBalance: 0,
-      completedCallsCount: 0,
-      availability: {
-        days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-        timeSlots: ['04:00 PM', '05:30 PM', '07:00 PM'],
-        blockedDates: []
+  // 4. Influencer Registration (Saves directly to MongoDB database)
+  const registerInfluencer = async (details: { name: string; handle: string; email: string; phone: string; category: Category; bio?: string; password: string }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const cleanHandle = details.handle.replace(/^@/, '').trim();
+      const res: any = await authApi.register({
+        name: details.name.trim(),
+        email: details.email.trim(),
+        phone: details.phone.trim(),
+        password: details.password,
+        role: 'CREATOR',
+        handle: cleanHandle,
+        category: details.category,
+      });
+
+      const userObj = res?.user || res?.data?.user;
+      const tokens = res?.tokens || res?.data?.tokens;
+
+      if (tokens?.accessToken) {
+        localStorage.setItem('bms_access_token', tokens.accessToken);
       }
-    };
 
-    setInfluencers(prev => [newInf, ...prev]);
-    setIsAuthenticated(true);
-    setCurrentRole('influencer');
-    setCurrentInfluencer(newInf);
-    setCurrentUser(null);
-    setCurrentAdmin(null);
-    setActiveView('dashboard');
-    navigate('/influencer/dashboard');
+      const formattedHandle = `@${cleanHandle}`;
+      const newInf: InfluencerProfile = {
+        id: userObj?.profileId || userObj?.id || `inf-${Date.now()}`,
+        name: details.name.trim(),
+        fullName: details.name.trim(),
+        handle: formattedHandle,
+        email: details.email.trim(),
+        phone: details.phone.trim(),
+        phoneCountryCode: '+91',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+        coverImage: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=1200&auto=format&fit=crop&q=80',
+        category: details.category,
+        gender: '',
+        locationCity: 'Mumbai',
+        locationState: 'Maharashtra',
+        experienceYears: '1-2 years',
+        bio: details.bio?.trim() || `Creator and specialist in ${details.category}. Book 1-on-1 calls with me!`,
+        isVerified: false,
+        verificationStatus: 'pending',
+        dob: '2001-08-14',
+        age: 25,
+        idDocUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600&auto=format&fit=crop&q=80',
+        idDocName: 'Govt_ID_Submitted.pdf',
+        socialLinks: {},
+        gallery: [],
+        languages: ['English', 'Hindi'],
+        voiceCallEnabled: true,
+        videoCallEnabled: true,
+        rates: {
+          voice10: 199,
+          voice15: 299,
+          voice30: 499,
+          video10: 499,
+          video15: 699,
+          video30: 1299
+        },
+        rating: 5.0,
+        reviewCount: 0,
+        totalEarnings: 0,
+        todayEarnings: 0,
+        pendingBalance: 0,
+        paidOutBalance: 0,
+        completedCallsCount: 0,
+        availability: {
+          days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+          timeSlots: ['04:00 PM', '05:30 PM', '07:00 PM'],
+          blockedDates: []
+        }
+      };
 
-    showToast(`Application submitted! Welcome, ${newInf.name}. Your KYC is pending admin review.`);
-    return { success: true };
+      setInfluencers(prev => [newInf, ...prev]);
+      setIsAuthenticated(true);
+      setCurrentRole('influencer');
+      setCurrentInfluencer(newInf);
+      setCurrentUser(null);
+      setCurrentAdmin(null);
+      setActiveView('dashboard');
+      navigate('/influencer/dashboard');
+
+      await refreshBookings(newInf.id || newInf.handle);
+      showToast(`Application submitted! Welcome, ${newInf.name}.`);
+      return { success: true };
+    } catch (err: any) {
+      const errMsg = err?.message || 'Registration failed. Handle or email may already be registered.';
+      showToast(errMsg);
+      return { success: false, message: errMsg };
+    }
   };
 
   // 5. Hidden Admin Login

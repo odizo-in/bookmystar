@@ -41,9 +41,11 @@ export const AuthPage: React.FC = () => {
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
 
   // Common Form States
-  const [identifier, setIdentifier] = useState('aarav.sharma@gmail.com');
-  const [password, setPassword] = useState('password123');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   // User Registration States
   const [regName, setRegName] = useState('');
@@ -68,55 +70,75 @@ export const AuthPage: React.FC = () => {
   const handleRoleSwitch = (role: 'user' | 'influencer') => {
     setActiveRoleTab(role);
     setAuthMode('signin');
-    if (role === 'user') {
-      setIdentifier('aarav.sharma@gmail.com');
-      setPassword('password123');
-    } else {
-      setIdentifier('@vortex_esports');
-      setPassword('creator123');
-    }
+    setIdentifier('');
+    setPassword('');
+    setAuthError(null);
   };
 
   // Submit Sign In
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (activeRoleTab === 'user') {
-      const res = loginUser(identifier, password);
-      if (!res.success && res.message) showToast(res.message);
-    } else {
-      const res = loginInfluencer(identifier, password);
-      if (!res.success && res.message) showToast(res.message);
+    setAuthError(null);
+    setIsSubmitting(true);
+    try {
+      if (activeRoleTab === 'user') {
+        const res = await loginUser(identifier, password);
+        if (!res.success && res.message) {
+          setAuthError(res.message);
+          showToast(res.message);
+        }
+      } else {
+        const res = await loginInfluencer(identifier, password);
+        if (!res.success && res.message) {
+          setAuthError(res.message);
+          showToast(res.message);
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Submit Sign Up
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (activeRoleTab === 'user') {
-      if (!regName.trim() || !regEmail.trim()) {
-        showToast('Please provide your name and email.');
-        return;
+    setAuthError(null);
+    setIsSubmitting(true);
+    try {
+      if (activeRoleTab === 'user') {
+        if (!regName.trim() || !regEmail.trim()) {
+          showToast('Please provide your name and email.');
+          return;
+        }
+        const res = await registerUser({
+          name: regName,
+          email: regEmail,
+          phone: regPhone,
+          password: regPassword
+        });
+        if (!res.success && res.message) {
+          setAuthError(res.message);
+        }
+      } else {
+        if (!infName.trim() || !infHandle.trim() || !infEmail.trim()) {
+          showToast('Please fill in your creator details.');
+          return;
+        }
+        const res = await registerInfluencer({
+          name: infName,
+          handle: infHandle,
+          email: infEmail,
+          phone: infPhone,
+          category: infCategory,
+          bio: infBio,
+          password: infPassword
+        });
+        if (!res.success && res.message) {
+          setAuthError(res.message);
+        }
       }
-      registerUser({
-        name: regName,
-        email: regEmail,
-        phone: regPhone || '+91 98000 12345',
-        password: regPassword || 'password123'
-      });
-    } else {
-      if (!infName.trim() || !infHandle.trim() || !infEmail.trim()) {
-        showToast('Please fill in your creator details.');
-        return;
-      }
-      registerInfluencer({
-        name: infName,
-        handle: infHandle,
-        email: infEmail,
-        phone: infPhone || '+91 99000 54321',
-        category: infCategory,
-        bio: infBio,
-        password: infPassword || 'creator123'
-      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -342,8 +364,11 @@ export const AuthPage: React.FC = () => {
                       <input
                         type="text"
                         value={identifier}
-                        onChange={e => setIdentifier(e.target.value)}
-                        placeholder={activeRoleTab === 'user' ? "aarav.sharma@gmail.com or +91..." : "@vortex_esports or creator@mail..."}
+                        onChange={e => {
+                          setIdentifier(e.target.value);
+                          if (authError) setAuthError(null);
+                        }}
+                        placeholder={activeRoleTab === 'user' ? "e.g. yourname@example.com or phone" : "e.g. @your_handle or email"}
                         className="w-full pl-10 pr-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition-colors text-xs font-medium"
                         required
                       />
@@ -369,7 +394,10 @@ export const AuthPage: React.FC = () => {
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
-                        onChange={e => setPassword(e.target.value)}
+                        onChange={e => {
+                          setPassword(e.target.value);
+                          if (authError) setAuthError(null);
+                        }}
                         placeholder="Enter your account password"
                         className="w-full pl-10 pr-10 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-brand-500 focus:bg-white transition-colors text-xs"
                         required
@@ -384,16 +412,28 @@ export const AuthPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Database Error Banner */}
+                  {authError && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                      <X className="w-4 h-4 shrink-0 text-rose-600" />
+                      <span>{authError}</span>
+                    </div>
+                  )}
+
                   {/* Sign In Submit Button */}
                   <button
                     type="submit"
-                    className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 transform active:scale-[0.99] ${activeRoleTab === 'user'
+                    disabled={isSubmitting}
+                    className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 transform active:scale-[0.99] disabled:opacity-60 cursor-pointer ${activeRoleTab === 'user'
                       ? 'bg-brand-600 hover:bg-brand-500 text-white shadow-orange-glow'
                       : 'bg-slate-900 hover:bg-slate-800 text-white'
                       }`}
                   >
                     <span>
-                      {activeRoleTab === 'user' ? 'Sign In as Fan' : 'Sign In to Creator Studio'}
+                      {isSubmitting
+                        ? 'Verifying with Database...'
+                        : activeRoleTab === 'user' ? 'Sign In as Fan' : 'Sign In to Creator Studio'
+                      }
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
@@ -481,11 +521,20 @@ export const AuthPage: React.FC = () => {
                         />
                       </div>
 
+                      {/* Database Registration Error Banner */}
+                      {authError && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                          <X className="w-4 h-4 shrink-0 text-rose-600" />
+                          <span>{authError}</span>
+                        </div>
+                      )}
+
                       <button
                         type="submit"
-                        className="w-full py-3.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-orange-glow transition-all"
+                        disabled={isSubmitting}
+                        className="w-full py-3.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-orange-glow transition-all disabled:opacity-60 cursor-pointer"
                       >
-                        Create Fan Account
+                        {isSubmitting ? 'Creating Database Account...' : 'Create Fan Account'}
                       </button>
                     </>
                   ) : (
@@ -567,11 +616,20 @@ export const AuthPage: React.FC = () => {
                         />
                       </div>
 
+                      {/* Database Registration Error Banner */}
+                      {authError && (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                          <X className="w-4 h-4 shrink-0 text-rose-600" />
+                          <span>{authError}</span>
+                        </div>
+                      )}
+
                       <button
                         type="submit"
-                        className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition-all"
+                        disabled={isSubmitting}
+                        className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition-all disabled:opacity-60 cursor-pointer"
                       >
-                        Submit Influencer Registration
+                        {isSubmitting ? 'Registering with Database...' : 'Submit Influencer Registration'}
                       </button>
                     </>
                   )}
