@@ -123,12 +123,12 @@ export const InfluencerReviewsGrievances: React.FC = () => {
         </div>
 
         {/* Tab Toggle Buttons */}
-        <div className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 shadow-2xs">
+        <div className="inline-flex items-center p-1.5 rounded-2xl bg-white border border-slate-200/90 shadow-sm ring-1 ring-slate-900/5">
           <button
             onClick={() => setActiveSubTab('reviews')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'reviews'
-              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
           >
             Fan Reviews ({creatorReviews.length})
@@ -136,8 +136,8 @@ export const InfluencerReviewsGrievances: React.FC = () => {
           <button
             onClick={() => setActiveSubTab('grievances')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'grievances'
-              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
           >
             Safety Grievances ({creatorGrievances.length})
@@ -150,7 +150,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
         <div className="space-y-5 animate-fadeIn">
 
           {/* Premium Rating Summary Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white via-slate-50/70 to-purple-50/30 border border-slate-200/80 p-6 sm:p-7 shadow-xs">
+          <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/90 p-6 sm:p-7 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5">
             {/* Subtle background ambient accents */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#6D3DF5]/5 via-[#FF8A35]/5 to-transparent rounded-full blur-3xl pointer-events-none" />
 
@@ -158,7 +158,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
 
               {/* Score & Stars */}
               <div className="flex items-center gap-5">
-                <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 shadow-2xs shrink-0">
+                <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/90 shadow-2xs shrink-0">
                   <span className="text-3xl font-black text-slate-900 tracking-tight">
                     {averageRating}
                   </span>
@@ -181,7 +181,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
 
               {/* Quality Indicators */}
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 border-t sm:border-t-0 sm:border-l border-slate-200/70 pt-4 sm:pt-0 sm:pl-6">
-                <div className="px-3.5 py-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                     Satisfaction
                   </span>
@@ -190,7 +190,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="px-3.5 py-2 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
+                <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                     5-Star Reviews
                   </span>
@@ -199,7 +199,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="px-3.5 py-2 rounded-xl bg-purple-50/80 border border-purple-100 text-purple-700 shadow-2xs flex items-center gap-2">
+                <div className="px-3.5 py-2 rounded-xl bg-purple-50/80 border border-purple-200 text-purple-700 shadow-2xs flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-purple-600 shrink-0" />
                   <span className="text-xs font-bold">100% Genuine Fans</span>
                 </div>
@@ -210,15 +210,15 @@ export const InfluencerReviewsGrievances: React.FC = () => {
 
           {/* Review Items List or Empty State */}
           {creatorReviews.length === 0 ? (
-            <div className="p-12 sm:p-14 text-center rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-100 text-amber-500 flex items-center justify-center mx-auto shadow-2xs">
-                <Star className="w-7 h-7 text-amber-500" />
+            <div className="p-12 sm:p-16 text-center rounded-3xl bg-white border border-slate-200/90 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5 space-y-4">
+              <div className="w-16 h-16 rounded-3xl bg-amber-50/90 border-2 border-amber-200/80 text-amber-500 flex items-center justify-center mx-auto shadow-xs ring-4 ring-amber-50/50">
+                <Star className="w-8 h-8 text-amber-500 fill-amber-400/20" />
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-extrabold text-slate-900">
                   No Fan Reviews Yet
                 </h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
                   Ratings and constructive feedback from fans after completing 1-on-1 audio or video calls will automatically appear here.
                 </p>
               </div>
@@ -230,7 +230,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                   key={rev.id}
                   className={`rounded-2xl p-4 sm:p-5 border transition-all space-y-3 ${rev.isFlagged
                     ? 'bg-rose-50/40 border-rose-200/80 shadow-xs'
-                    : 'bg-white border-slate-200/80 shadow-xs hover:shadow-md'
+                    : 'bg-white border border-slate-200/90 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5 hover:shadow-lg'
                     }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -318,11 +318,14 @@ export const InfluencerReviewsGrievances: React.FC = () => {
         <div className="space-y-5 animate-fadeIn">
 
           {/* Grievance Action Bar */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200/90 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-0.5">
               <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                 Creator Safety & Grievance Tickets
               </h3>
+              <p className="text-xs text-slate-500">
+                Track formal reports filed regarding user conduct, policy infringements, or platform safety.
+              </p>
             </div>
 
             <button
@@ -336,15 +339,15 @@ export const InfluencerReviewsGrievances: React.FC = () => {
 
           {/* Grievance Tickets List or Empty State */}
           {creatorGrievances.length === 0 ? (
-            <div className="p-12 sm:p-14 text-center rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
-                <CheckCircle2 className="w-7 h-7 text-emerald-600" />
+            <div className="p-12 sm:p-16 text-center rounded-3xl bg-white border border-slate-200/90 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5 space-y-4">
+              <div className="w-16 h-16 rounded-3xl bg-emerald-50 border-2 border-emerald-200/80 text-emerald-600 flex items-center justify-center mx-auto shadow-xs ring-4 ring-emerald-50/50">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600" />
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-extrabold text-slate-900">
                   Zero Safety Complaints
                 </h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
                   All your fan sessions have met community safety standards. There are no active grievances or conduct reports on file.
                 </p>
               </div>
@@ -358,7 +361,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                 return (
                   <div
                     key={ticket.id}
-                    className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs hover:shadow-md transition-all space-y-3"
+                    className="rounded-2xl p-5 bg-white border border-slate-200/90 shadow-md shadow-slate-200/50 ring-1 ring-slate-900/5 hover:shadow-lg transition-all space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-bold text-xs text-[#6D3DF5] bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-100">
