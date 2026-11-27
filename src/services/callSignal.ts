@@ -16,6 +16,7 @@ export interface IncomingCallPayload {
 type IncomingCallHandler = (call: IncomingCallPayload) => void;
 type CallResponseHandler = (bookingRef: string, action: 'accepted' | 'declined' | 'cancelled', reason?: string) => void;
 type BookingCreatedHandler = (booking: Booking) => void;
+type BookingStatusUpdateHandler = (bookingId: string, status: string, reason?: string) => void;
 
 class CallSignalManager {
   private socket: Socket | null = null;
@@ -23,6 +24,7 @@ class CallSignalManager {
   private incomingCallHandlers: Set<IncomingCallHandler> = new Set();
   private callResponseHandlers: Set<CallResponseHandler> = new Set();
   private bookingCreatedHandlers: Set<BookingCreatedHandler> = new Set();
+  private bookingStatusUpdateHandlers: Set<BookingStatusUpdateHandler> = new Set();
   private audioContext: AudioContext | null = null;
   private ringInterval: any = null;
   private isRinging = false;
@@ -50,6 +52,8 @@ class CallSignalManager {
           this.notifyCallResponse(data.bookingRef, data.action, data.reason);
         } else if (data.type === 'BOOKING_CREATED') {
           this.notifyBookingCreated(data.booking);
+        } else if (data.type === 'BOOKING_STATUS_UPDATE') {
+          this.notifyBookingStatusUpdate(data.bookingId, data.status, data.reason);
         }
       };
     } catch (e) {
@@ -298,6 +302,34 @@ class CallSignalManager {
     if (this.socket?.connected) {
       this.socket.emit('booking:created', { booking });
     }
+  }
+
+  public onBookingStatusUpdate(handler: BookingStatusUpdateHandler): () => void {
+    this.bookingStatusUpdateHandlers.add(handler);
+    return () => {
+      this.bookingStatusUpdateHandlers.delete(handler);
+    };
+  }
+
+  public broadcastBookingStatusUpdate(bookingId: string, status: string, reason?: string) {
+    try {
+      this.broadcastChannel?.postMessage({
+        type: 'BOOKING_STATUS_UPDATE',
+        bookingId,
+        status,
+        reason,
+      });
+    } catch { }
+
+    if (this.socket?.connected) {
+      this.socket.emit('booking:status_update', { bookingId, status, reason });
+    }
+  }
+
+  private notifyBookingStatusUpdate(bookingId: string, status: string, reason?: string) {
+    this.bookingStatusUpdateHandlers.forEach(h => {
+      try { h(bookingId, status, reason); } catch (e) { console.error(e); }
+    });
   }
 
   private notifyBookingCreated(booking: Booking) {

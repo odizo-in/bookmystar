@@ -1,4 +1,4 @@
-import { Booking, InfluencerProfile, UserProfile } from '../types';
+import { Booking, BookingStatus, InfluencerProfile, UserProfile } from '../types';
 
 /**
  * Resilient helper to determine if a booking belongs to a given creator/influencer.
@@ -6,7 +6,7 @@ import { Booking, InfluencerProfile, UserProfile } from '../types';
  * 1. Direct ID match
  * 2. Case-insensitive creator name / full name
  * 3. Creator social handle (e.g. @vortex_esports)
- * 4. Known demo creator seed mapping (inf-1 / Vikram Rajput, inf-2 / Ananya Roy)
+ * 4. Known demo creator seed mapping (inf-1 through inf-6 and MongoDB ObjectIds)
  * 5. Partial ID match
  */
 export const isBookingForInfluencer = (
@@ -33,19 +33,30 @@ export const isBookingForInfluencer = (
     if (b.influencerId && (b.influencerId.toLowerCase().includes(infHandle) || infHandle.includes(b.influencerId.toLowerCase()))) return true;
   }
 
-  // 4. Default seed mapping for demo creators
-  if (
-    (infHandle === 'vortex_esports' || infName.includes('vikram') || influencer.id === 'inf-1' || influencer.id === '6b043acdafdf1ceeb502844c') &&
-    (b.influencerId === 'inf-1' || b.influencerId === '6b043acdafdf1ceeb502844c' || bName.includes('vikram'))
-  ) {
-    return true;
-  }
-  if (
-    (infHandle.includes('ananya') || infName.includes('ananya') || influencer.id === 'inf-2' || influencer.id === '6b043acdafdf1ceeb502845a') &&
-    (b.influencerId === 'inf-2' || b.influencerId === '6b043acdafdf1ceeb502845a' || bName.includes('ananya'))
-  ) {
-    return true;
-  }
+  // 4. Default seed mapping for all 6 demo creators
+  const isMatch1 = (infHandle === 'vortex_esports' || infName.includes('vikram') || influencer.id === 'inf-1' || influencer.id === '6b043acdafdf1ceeb502844c') &&
+    (b.influencerId === 'inf-1' || b.influencerId === '6b043acdafdf1ceeb502844c' || bName.includes('vikram') || bName.includes('vortex'));
+  if (isMatch1) return true;
+
+  const isMatch2 = (infHandle.includes('ananya') || infName.includes('ananya') || influencer.id === 'inf-2' || influencer.id === '6b043acdafdf1ceeb502845a') &&
+    (b.influencerId === 'inf-2' || b.influencerId === '6b043acdafdf1ceeb502845a' || bName.includes('ananya'));
+  if (isMatch2) return true;
+
+  const isMatch3 = (infHandle.includes('kabir') || infName.includes('kabir') || influencer.id === 'inf-3' || influencer.id === '6b043acdafdf1ceeb5028464') &&
+    (b.influencerId === 'inf-3' || b.influencerId === '6b043acdafdf1ceeb5028464' || bName.includes('kabir'));
+  if (isMatch3) return true;
+
+  const isMatch4 = (infHandle.includes('mira') || infName.includes('mira') || influencer.id === 'inf-4' || influencer.id === '6b043acdafdf1ceeb502846e') &&
+    (b.influencerId === 'inf-4' || b.influencerId === '6b043acdafdf1ceeb502846e' || bName.includes('mira'));
+  if (isMatch4) return true;
+
+  const isMatch5 = (infHandle.includes('rannvijay') || infName.includes('rannvijay') || influencer.id === 'inf-5' || influencer.id === '6b043acdafdf1ceeb5028478') &&
+    (b.influencerId === 'inf-5' || b.influencerId === '6b043acdafdf1ceeb5028478' || bName.includes('rannvijay'));
+  if (isMatch5) return true;
+
+  const isMatch6 = (infHandle.includes('zoya') || infName.includes('zoya') || influencer.id === 'inf-6' || influencer.id === '6b043acdafdf1ceeb5028483') &&
+    (b.influencerId === 'inf-6' || b.influencerId === '6b043acdafdf1ceeb5028483' || bName.includes('zoya'));
+  if (isMatch6) return true;
 
   // 5. Partial ID match
   if (
@@ -91,9 +102,10 @@ export const mapBackendBookingToFrontend = (raw: any): Booking => {
   const callTypeStr = (raw.callType || 'video').toString().toLowerCase();
   const callType: 'video' | 'voice' = callTypeStr.includes('voice') ? 'voice' : 'video';
 
-  const statusRaw = (raw.bookingStatus || 'upcoming').toString().toLowerCase();
-  let bookingStatus: 'upcoming' | 'pending' | 'completed' | 'cancelled' | 'rejected' | 'refunded' = 'upcoming';
+  const statusRaw = (raw.bookingStatus || 'pending').toString().toLowerCase();
+  let bookingStatus: BookingStatus = 'pending';
   if (statusRaw === 'confirmed' || statusRaw === 'upcoming') bookingStatus = 'upcoming';
+  else if (statusRaw === 'accepted') bookingStatus = 'accepted';
   else if (statusRaw === 'completed') bookingStatus = 'completed';
   else if (statusRaw === 'cancelled') bookingStatus = 'cancelled';
   else if (statusRaw === 'pending') bookingStatus = 'pending';
@@ -145,4 +157,36 @@ export const mapBackendBookingToFrontend = (raw: any): Booking => {
     meetingUrl: raw.meetingLink || raw.meetingUrl || `https://bookmystar.live/room/${raw.bookingRef || 'live'}`,
     notes: raw.notes || undefined,
   };
+};
+
+/**
+ * Calculates end time given a start time string (e.g. "06:00 PM", "14:30") and duration in minutes.
+ */
+export const computeEndTime = (startTime: string, durationMinutes: number = 15): string => {
+  if (!startTime) return '';
+  try {
+    const parts = startTime.trim().split(' ');
+    const timeParts = parts[0].split(':');
+    let hours = parseInt(timeParts[0], 10);
+    const minutes = parseInt(timeParts[1] || '0', 10);
+    const period = parts[1] ? parts[1].toUpperCase() : '';
+
+    if (period === 'PM' && hours < 12) hours += 12;
+    if (period === 'AM' && hours === 12) hours = 0;
+
+    const totalMinutes = hours * 60 + minutes + (durationMinutes || 15);
+    let endHours = Math.floor(totalMinutes / 60) % 24;
+    const endMinutes = totalMinutes % 60;
+
+    const endPeriod = endHours >= 12 ? 'PM' : 'AM';
+    let displayHours = endHours % 12;
+    if (displayHours === 0) displayHours = 12;
+
+    const formattedMinutes = endMinutes < 10 ? `0${endMinutes}` : `${endMinutes}`;
+    const formattedHours = displayHours < 10 ? `0${displayHours}` : `${displayHours}`;
+
+    return `${formattedHours}:${formattedMinutes} ${endPeriod}`;
+  } catch {
+    return startTime;
+  }
 };

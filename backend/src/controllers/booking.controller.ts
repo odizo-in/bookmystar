@@ -128,6 +128,40 @@ export class BookingController {
       next(error);
     }
   }
+
+  async acceptBooking(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const creatorId = req.user?.profileId || req.body?.creatorId;
+      const result = await bookingService.acceptBooking(id, creatorId);
+      res.status(200).json(result);
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  async rejectBooking(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const creatorId = req.user?.profileId || req.body?.creatorId;
+      const reason = req.body?.reason;
+      const result = await bookingService.rejectBooking(id, creatorId, reason);
+      res.status(200).json(result);
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
+
+  async updateBookingStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { status, reason } = req.body;
+      const result = await bookingService.updateBookingStatus(id, status, reason);
+      res.status(200).json(result);
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message });
+    }
+  }
 }
 
 export const bookingController = new BookingController();

@@ -14,4 +14,8 @@ router.post('/release-slot', optionalAuthenticateJwt, (req, res, next) => bookin
 router.post('/checkout', optionalAuthenticateJwt, validateRequest(checkoutSchema), (req, res, next) => bookingController.checkout(req, res, next));
 router.get('/my-bookings', optionalAuthenticateJwt, (req, res, next) => bookingController.getMyBookings(req, res, next));
 
+router.post('/:id/accept', optionalAuthenticateJwt, (req, res, next) => bookingController.acceptBooking(req, res, next));
+router.post('/:id/reject', optionalAuthenticateJwt, (req, res, next) => bookingController.rejectBooking(req, res, next));
+router.put('/:id/status', optionalAuthenticateJwt, (req, res, next) => bookingController.updateBookingStatus(req, res, next));
+
 export default router;

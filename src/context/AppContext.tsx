@@ -4,6 +4,7 @@ import {
   UserProfile,
   InfluencerProfile,
   Booking,
+  BookingStatus,
   PayoutRequest,
   GrievanceTicket,
   ReviewItem,
@@ -111,6 +112,8 @@ interface AppContextType {
 
   cancelBooking: (bookingId: string, reason: string) => void;
   refundBooking: (bookingId: string, reason: string) => void;
+  acceptBooking: (bookingId: string) => Promise<void>;
+  rejectBooking: (bookingId: string, reason?: string) => Promise<void>;
 
   // User Actions
   updateUserProfile: (id: string, updates: Partial<UserProfile>) => void;
@@ -465,6 +468,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
+    const unsubBookingStatus = callSignal.onBookingStatusUpdate((bookingId, status, reason) => {
+      console.log('[AppContext] Real-time booking status update received:', bookingId, status);
+      setBookings(prev => {
+        const updated = prev.map(b => {
+          if (b.id === bookingId || b.bookingRef === bookingId) {
+            return {
+              ...b,
+              bookingStatus: status as BookingStatus,
+              ...(reason ? { rejectionReason: reason } : {})
+            };
+          }
+          return b;
+        });
+        try {
+          localStorage.setItem('bms_bookings', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+
+      if (status === 'accepted') {
+        showToast('Booking accepted! Session is confirmed.');
+      } else if (status === 'rejected') {
+        showToast(`Booking declined: ${reason || 'Creator unavailable'}`);
+      }
+    });
+
     // Multi-tab storage event listener
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'bms_bookings' && e.newValue) {
@@ -484,6 +513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubIncoming();
       unsubResponse();
       unsubBooking();
+      unsubBookingStatus();
       window.removeEventListener('storage', handleStorageChange);
     };
   }, [currentRole, currentInfluencer, activeCall]);
@@ -1196,7 +1226,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         commissionAmount: commAmount,
         influencerEarnings: netEarnings,
         paymentStatus: 'success',
-        bookingStatus: 'upcoming',
+        bookingStatus: 'pending',
         paymentMethod: details.paymentMethod,
         transactionId: `TXN-${details.paymentMethod.toUpperCase()}-${Math.floor(1000000 + Math.random() * 9000000)}`,
         paidAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
@@ -1252,6 +1282,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return b;
     }));
     showToast('Booking cancelled.');
+  };
+
+  const acceptBooking = async (bookingId: string) => {
+    try {
+      const creatorId = currentInfluencer?.id || currentInfluencer?.handle;
+      const res = await bookingApi.acceptBooking(bookingId, creatorId);
+      const updatedBackend = res?.booking || res?.data?.booking;
+
+      setBookings(prev => {
+        const updated = prev.map(b => {
+          if (b.id === bookingId || b.bookingRef === bookingId) {
+            return {
+              ...b,
+              bookingStatus: 'accepted' as BookingStatus,
+              ...(updatedBackend ? mapBackendBookingToFrontend(updatedBackend) : {})
+            };
+          }
+          return b;
+        });
+        try {
+          localStorage.setItem('bms_bookings', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+
+      callSignal.broadcastBookingStatusUpdate(bookingId, 'accepted');
+      showToast('Booking accepted! Fan has been notified.');
+    } catch (err: any) {
+      console.error('[AppContext] Failed to accept booking via API:', err);
+      setBookings(prev => {
+        const updated = prev.map(b => {
+          if (b.id === bookingId || b.bookingRef === bookingId) {
+            return { ...b, bookingStatus: 'accepted' as BookingStatus };
+          }
+          return b;
+        });
+        try {
+          localStorage.setItem('bms_bookings', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+      callSignal.broadcastBookingStatusUpdate(bookingId, 'accepted');
+      showToast('Booking accepted.');
+    }
+  };
+
+  const rejectBooking = async (bookingId: string, reason?: string) => {
+    try {
+      const creatorId = currentInfluencer?.id || currentInfluencer?.handle;
+      const res = await bookingApi.rejectBooking(bookingId, creatorId, reason);
+      const updatedBackend = res?.booking || res?.data?.booking;
+
+      setBookings(prev => {
+        const updated = prev.map(b => {
+          if (b.id === bookingId || b.bookingRef === bookingId) {
+            return {
+              ...b,
+              bookingStatus: 'rejected' as BookingStatus,
+              rejectionReason: reason || 'Declined by creator',
+              ...(updatedBackend ? mapBackendBookingToFrontend(updatedBackend) : {})
+            };
+          }
+          return b;
+        });
+        try {
+          localStorage.setItem('bms_bookings', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+
+      callSignal.broadcastBookingStatusUpdate(bookingId, 'rejected', reason);
+      showToast('Booking declined.');
+    } catch (err: any) {
+      console.error('[AppContext] Failed to reject booking via API:', err);
+      setBookings(prev => {
+        const updated = prev.map(b => {
+          if (b.id === bookingId || b.bookingRef === bookingId) {
+            return {
+              ...b,
+              bookingStatus: 'rejected' as BookingStatus,
+              rejectionReason: reason || 'Declined by creator'
+            };
+          }
+          return b;
+        });
+        try {
+          localStorage.setItem('bms_bookings', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+      callSignal.broadcastBookingStatusUpdate(bookingId, 'rejected', reason);
+      showToast('Booking declined.');
+    }
   };
 
   const refundBooking = (bookingId: string, reason: string) => {
@@ -1730,6 +1853,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         refreshBookings,
         cancelBooking,
         refundBooking,
+        acceptBooking,
+        rejectBooking,
         updateUserProfile,
         updateInfluencerProfile,
         updateInfluencerRates,

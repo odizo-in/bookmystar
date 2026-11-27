@@ -177,7 +177,7 @@ export interface InfluencerProfile {
 }
 
 export type CallType = 'voice' | 'video';
-export type BookingStatus = 'upcoming' | 'pending' | 'completed' | 'cancelled' | 'rejected' | 'refunded';
+export type BookingStatus = 'upcoming' | 'pending' | 'accepted' | 'completed' | 'cancelled' | 'rejected' | 'refunded';
 export type PaymentStatus = 'success' | 'pending' | 'failed' | 'refunded';
 
 export interface Booking {

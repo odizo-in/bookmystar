@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookingStatus, Booking } from '../../types';
-import { isBookingForUser } from '../../utils/bookingUtils';
+import { isBookingForUser, computeEndTime } from '../../utils/bookingUtils';
 import {
   Calendar,
   Clock,
@@ -32,7 +32,7 @@ export const UserBookings: React.FC = () => {
     showToast
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'all' | BookingStatus>('upcoming');
+  const [activeTab, setActiveTab] = useState<'all' | BookingStatus>('all');
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
 
   // Sync bookings on mount
@@ -50,16 +50,20 @@ export const UserBookings: React.FC = () => {
 
   const getStatusBadge = (status: BookingStatus) => {
     switch (status) {
+      case 'accepted':
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Accepted</span>;
       case 'upcoming':
         return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Upcoming</span>;
       case 'completed':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Completed</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">Completed</span>;
       case 'cancelled':
         return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Cancelled</span>;
+      case 'rejected':
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Declined</span>;
       case 'refunded':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Refunded</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Refunded</span>;
       case 'pending':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Pending Approval</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Pending Approval</span>;
       default:
         return null;
     }
@@ -89,7 +93,7 @@ export const UserBookings: React.FC = () => {
 
       {/* Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {(['upcoming', 'completed', 'cancelled', 'refunded', 'all'] as const).map(tab => (
+        {(['all', 'pending', 'accepted', 'upcoming', 'completed', 'cancelled'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -173,10 +177,15 @@ export const UserBookings: React.FC = () => {
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <span className="text-[10px] text-slate-500 block">Date & Time</span>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-800 mt-0.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{booking.scheduledDate} {booking.scheduledTime}</span>
+                  <span className="text-[10px] text-slate-500 block">Date & Time Slot</span>
+                  <div className="space-y-0.5 mt-0.5">
+                    <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                      <Calendar className="w-3.5 h-3.5 text-brand-500" />
+                      <span>{booking.scheduledDate}</span>
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      {booking.scheduledTime} - {computeEndTime(booking.scheduledTime, booking.durationMinutes)}
+                    </div>
                   </div>
                 </div>
 
@@ -187,6 +196,16 @@ export const UserBookings: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Rejection Note */}
+              {booking.rejectionReason && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>
+                    <strong>Declined:</strong> {booking.rejectionReason}
+                  </span>
+                </div>
+              )}
 
               {/* Cancellation or Refund notes if present */}
               {booking.cancellationReason && (
@@ -209,7 +228,7 @@ export const UserBookings: React.FC = () => {
                     <span>View Invoice / Tax Receipt</span>
                   </button>
 
-                  {booking.bookingStatus === 'upcoming' && (
+                  {(booking.bookingStatus === 'upcoming' || booking.bookingStatus === 'pending') && (
                     <button
                       onClick={() => cancelBooking(booking.id, 'Cancelled by user before session')}
                       className="px-3 py-1.5 rounded-lg hover:bg-rose-50 text-xs text-rose-600 font-semibold border border-rose-200 transition-colors cursor-pointer"
@@ -219,7 +238,16 @@ export const UserBookings: React.FC = () => {
                   )}
                 </div>
 
-                {booking.bookingStatus === 'upcoming' && (
+                {/* If Pending Approval */}
+                {booking.bookingStatus === 'pending' && (
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 px-3.5 py-1.5 rounded-xl border border-amber-200">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 animate-spin" />
+                    <span>Waiting for Creator Confirmation</span>
+                  </div>
+                )}
+
+                {/* If Accepted or Upcoming */}
+                {(booking.bookingStatus === 'accepted' || booking.bookingStatus === 'upcoming') && (
                   <button
                     onClick={() => startCall(booking, false)}
                     className="flex items-center gap-2 py-2 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-xs shadow-md shadow-emerald-600/25 transition-all transform hover:scale-105 cursor-pointer"

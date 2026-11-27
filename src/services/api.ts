@@ -113,6 +113,12 @@ export const bookingApi = {
     const query = params ? '?' + new URLSearchParams(params).toString() : '';
     return api.get(`/bookings/my-bookings${query}`);
   },
+  acceptBooking: (bookingId: string, creatorId?: string) =>
+    api.post(`/bookings/${encodeURIComponent(bookingId)}/accept`, { creatorId }),
+  rejectBooking: (bookingId: string, creatorId?: string, reason?: string) =>
+    api.post(`/bookings/${encodeURIComponent(bookingId)}/reject`, { creatorId, reason }),
+  updateStatus: (bookingId: string, status: string, reason?: string) =>
+    api.put(`/bookings/${encodeURIComponent(bookingId)}/status`, { status, reason }),
 };
 
 export const callApi = {

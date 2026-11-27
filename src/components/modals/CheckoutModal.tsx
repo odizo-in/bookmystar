@@ -224,7 +224,7 @@ export const CheckoutModal: React.FC = () => {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h4 className="text-sm font-extrabold text-[#15192B] truncate">{influencer.name}</h4>
+                      <h4 className="text-sm font-extrabold text-[#15192B]">{influencer.name}</h4>
                       <CheckCircle2 className="w-4 h-4 text-[#6D3DF5] fill-[#6D3DF5]/15 shrink-0" />
                     </div>
                     <p className="text-xs text-[#69738C] font-medium mt-0.5">
