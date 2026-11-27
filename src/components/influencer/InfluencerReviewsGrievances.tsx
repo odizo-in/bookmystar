@@ -120,30 +120,25 @@ export const InfluencerReviewsGrievances: React.FC = () => {
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Fan Reviews & Safety Reports
           </h1>
-          <p className="text-xs text-slate-500 mt-1 font-medium">
-            Monitor fan feedback, verified session ratings, and manage platform safety inquiries.
-          </p>
         </div>
 
         {/* Tab Toggle Buttons */}
         <div className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 shadow-2xs">
           <button
             onClick={() => setActiveSubTab('reviews')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeSubTab === 'reviews'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'reviews'
+              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             Fan Reviews ({creatorReviews.length})
           </button>
           <button
             onClick={() => setActiveSubTab('grievances')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeSubTab === 'grievances'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeSubTab === 'grievances'
+              ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+              : 'text-slate-600 hover:text-slate-900'
+              }`}
           >
             Safety Grievances ({creatorGrievances.length})
           </button>
@@ -160,7 +155,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
             <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#6D3DF5]/5 via-[#FF8A35]/5 to-transparent rounded-full blur-3xl pointer-events-none" />
 
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-              
+
               {/* Score & Stars */}
               <div className="flex items-center gap-5">
                 <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 shadow-2xs shrink-0">
@@ -233,14 +228,13 @@ export const InfluencerReviewsGrievances: React.FC = () => {
               {creatorReviews.map(rev => (
                 <div
                   key={rev.id}
-                  className={`rounded-2xl p-4 sm:p-5 border transition-all space-y-3 ${
-                    rev.isFlagged
-                      ? 'bg-rose-50/40 border-rose-200/80 shadow-xs'
-                      : 'bg-white border-slate-200/80 shadow-xs hover:shadow-md'
-                  }`}
+                  className={`rounded-2xl p-4 sm:p-5 border transition-all space-y-3 ${rev.isFlagged
+                    ? 'bg-rose-50/40 border-rose-200/80 shadow-xs'
+                    : 'bg-white border-slate-200/80 shadow-xs hover:shadow-md'
+                    }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    
+
                     {/* User Info */}
                     <div className="flex items-center gap-3">
                       <img
@@ -259,11 +253,10 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                           {Array.from({ length: 5 }).map((_, i) => (
                             <Star
                               key={i}
-                              className={`w-3.5 h-3.5 ${
-                                i < rev.rating
-                                  ? 'fill-amber-400 text-amber-400'
-                                  : 'text-slate-200 fill-slate-100'
-                              }`}
+                              className={`w-3.5 h-3.5 ${i < rev.rating
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-200 fill-slate-100'
+                                }`}
                             />
                           ))}
                         </div>
@@ -330,9 +323,6 @@ export const InfluencerReviewsGrievances: React.FC = () => {
               <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                 Creator Safety & Grievance Tickets
               </h3>
-              <p className="text-xs text-slate-500">
-                Track formal reports filed regarding user conduct, policy infringements, or platform safety.
-              </p>
             </div>
 
             <button
@@ -374,13 +364,12 @@ export const InfluencerReviewsGrievances: React.FC = () => {
                       <span className="font-mono font-bold text-xs text-[#6D3DF5] bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-100">
                         {ticket.ticketRef}
                       </span>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${
-                        isResolved
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : isUnderReview
-                            ? 'bg-sky-50 text-sky-700 border-sky-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${isResolved
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : isUnderReview
+                          ? 'bg-sky-50 text-sky-700 border-sky-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}>
                         Status: {ticket.status.replace('_', ' ')}
                       </span>
                     </div>
@@ -423,7 +412,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
       {/* MODAL 1: Flag Review Modal */}
       {flaggingReviewId && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setFlaggingReviewId(null);
           }}
@@ -490,7 +479,7 @@ export const InfluencerReviewsGrievances: React.FC = () => {
       {/* MODAL 2: Report User Misconduct Modal */}
       {showGrievanceModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowGrievanceModal(false);
           }}
