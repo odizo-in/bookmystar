@@ -160,8 +160,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) 
 
         <div className="text-center pt-4 border-t border-slate-100 text-[10px] text-slate-500 space-y-0.5">
           <div className="font-medium text-slate-700">BookMyStar Internet Services Pvt Ltd • GSTIN: 27AABCB1234F1Z8</div>
-          <div>Registered Office: Bandra-Kurla Complex, Mumbai, Maharashtra 400051, India</div>
-          <div className="text-slate-400">This is a computer-generated tax invoice and requires no physical signature.</div>
         </div>
       </div>
     </div>
