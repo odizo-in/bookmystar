@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { CallType } from '../../types';
+import { CallType, InfluencerProfile } from '../../types';
 import { CATEGORY_COVERS } from '../../data/mockData';
+import { marketplaceApi } from '../../services/api';
+import { getAvailableSlotsForDate } from '../../utils/bookingUtils';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -26,6 +28,7 @@ export const InfluencerDetailView: React.FC = () => {
   const {
     selectedInfluencerId,
     influencers,
+    bookings,
     reviews,
     setActiveView,
     navigate,
@@ -33,7 +36,50 @@ export const InfluencerDetailView: React.FC = () => {
     showToast
   } = useApp();
 
-  const influencer = influencers.find(i => i.id === selectedInfluencerId) || influencers[0];
+  const baseInfluencer = influencers.find(i => i.id === selectedInfluencerId) || influencers[0];
+  const [liveCreator, setLiveCreator] = useState<Partial<InfluencerProfile> | null>(null);
+
+  useEffect(() => {
+    setLiveCreator(null);
+    if (!selectedInfluencerId) return;
+    let cancelled = false;
+    marketplaceApi.getCreator(selectedInfluencerId)
+      .then((c: any) => {
+        if (cancelled || !c) return;
+        setLiveCreator({
+          bio: c.bio || baseInfluencer?.bio,
+          rating: c.rating ?? baseInfluencer?.rating,
+          reviewCount: c.reviewCount ?? baseInfluencer?.reviewCount,
+          voiceCallEnabled: c.callPricing?.voiceEnabled ?? baseInfluencer?.voiceCallEnabled,
+          videoCallEnabled: c.callPricing?.videoEnabled ?? baseInfluencer?.videoCallEnabled,
+          rates: c.callPricing ? {
+            video10: c.callPricing.video10 ?? baseInfluencer.rates.video10,
+            video15: c.callPricing.video15 ?? baseInfluencer.rates.video15,
+            video30: c.callPricing.video30 ?? baseInfluencer.rates.video30,
+            voice10: c.callPricing.voice10 ?? baseInfluencer.rates.voice10,
+            voice15: c.callPricing.voice15 ?? baseInfluencer.rates.voice15,
+            voice30: c.callPricing.voice30 ?? baseInfluencer.rates.voice30,
+          } : baseInfluencer?.rates,
+          availability: c.availability ? {
+            days: c.availability.availableDays || baseInfluencer.availability.days,
+            timeSlots: c.availability.timeSlots || baseInfluencer.availability.timeSlots,
+            blockedDates: c.availability.blockedDates || baseInfluencer.availability.blockedDates,
+          } : baseInfluencer?.availability,
+          socialLinks: c.socialLinks || baseInfluencer?.socialLinks,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedInfluencerId]);
+
+  const influencer: InfluencerProfile = useMemo(() => ({
+    ...baseInfluencer,
+    ...liveCreator,
+    rates: { ...baseInfluencer.rates, ...(liveCreator?.rates || {}) },
+    availability: { ...baseInfluencer.availability, ...(liveCreator?.availability || {}) },
+  }), [baseInfluencer, liveCreator]);
 
   // Booking configuration state
   const [selectedCallType, setSelectedCallType] = useState<CallType>(
@@ -48,7 +94,26 @@ export const InfluencerDetailView: React.FC = () => {
     return d.toISOString().split('T')[0];
   });
   const dateInputRef = useRef<HTMLInputElement>(null);
-  const [selectedSlot, setSelectedSlot] = useState(influencer.availability.timeSlots[0] || '06:00 PM');
+
+  const slotInfo = useMemo(
+    () => getAvailableSlotsForDate(influencer, selectedDate, bookings),
+    [influencer, selectedDate, bookings]
+  );
+
+  const [selectedSlot, setSelectedSlot] = useState(slotInfo.slots[0] || '');
+
+  // Reset call type and slot when switching creators
+  useEffect(() => {
+    setSelectedCallType(influencer.videoCallEnabled ? 'video' : 'voice');
+  }, [influencer.id, influencer.videoCallEnabled]);
+
+  useEffect(() => {
+    if (slotInfo.slots.length > 0 && !slotInfo.slots.includes(selectedSlot)) {
+      setSelectedSlot(slotInfo.slots[0]);
+    } else if (slotInfo.slots.length === 0) {
+      setSelectedSlot('');
+    }
+  }, [slotInfo, selectedSlot]);
 
   // Reviews for this influencer
   const creatorReviews = reviews.filter(r => r.influencerId === influencer.id && !r.isHidden);
@@ -485,16 +550,27 @@ export const InfluencerDetailView: React.FC = () => {
                 <select
                   value={selectedSlot}
                   onChange={e => setSelectedSlot(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-brand-500 text-xs cursor-pointer"
+                  disabled={!slotInfo.available}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-brand-500 text-xs cursor-pointer disabled:opacity-60"
                 >
-                  {influencer.availability.timeSlots.map(slot => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
-                  ))}
+                  {slotInfo.slots.length === 0 ? (
+                    <option value="">No slots available</option>
+                  ) : (
+                    slotInfo.slots.map(slot => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             </div>
+
+            {!slotInfo.available && slotInfo.reason && (
+              <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                {slotInfo.reason}
+              </p>
+            )}
 
             {/* Dark Navy Session Fee Banner */}
             <div className="p-4 sm:p-5 rounded-2xl bg-[#0B132B] text-white flex items-center justify-between shadow-md">
@@ -520,7 +596,8 @@ export const InfluencerDetailView: React.FC = () => {
             <button
               type="button"
               onClick={handleInitiateBooking}
-              className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-extrabold text-sm shadow-md shadow-brand-500/25 flex items-center justify-center gap-2 transition-all transform hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+              disabled={!slotInfo.available || !selectedSlot}
+              className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-extrabold text-sm shadow-md shadow-brand-500/25 flex items-center justify-center gap-2 transition-all transform hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Proceed to Payment</span>
               <ChevronRight className="w-4 h-4" />

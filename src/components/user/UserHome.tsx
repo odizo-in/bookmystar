@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Category, CallType, InfluencerProfile } from '../../types';
 import { CATEGORY_COVERS } from '../../data/mockData';
+import { marketplaceApi } from '../../services/api';
+import { getAvailableSlotsForDate } from '../../utils/bookingUtils';
 import {
   Search,
   Sparkles,
@@ -22,7 +24,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 
-const CATEGORIES: ('All' | Category)[] = [
+const DEFAULT_CATEGORIES: ('All' | Category)[] = [
   'All',
   'Gaming',
   'Music',
@@ -33,7 +35,19 @@ const CATEGORIES: ('All' | Category)[] = [
 ];
 
 export const UserHome: React.FC = () => {
-  const { influencers, setSelectedInfluencerId, setActiveView, navigate, settings, openCheckout } = useApp();
+  const { influencers, bookings, setSelectedInfluencerId, setActiveView, navigate, settings, openCheckout } = useApp();
+  const [categories, setCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+
+  useEffect(() => {
+    marketplaceApi.getCategories()
+      .then((res: any) => {
+        if (Array.isArray(res) && res.length > 0) {
+          const names = res.map((c: any) => c.name).filter(Boolean);
+          if (names.length > 0) setCategories(['All', ...names]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | Category>('All');
@@ -95,6 +109,19 @@ export const UserHome: React.FC = () => {
     });
   }, [influencers, selectedCategory, callTypeFilter, searchQuery, maxPrice, onlyVerified, settings]);
 
+  const modalSlotInfo = useMemo(() => {
+    if (!bookingInfluencer) return { available: false, reason: '', slots: [] as string[] };
+    return getAvailableSlotsForDate(bookingInfluencer, modalDate, bookings);
+  }, [bookingInfluencer, modalDate, bookings]);
+
+  useEffect(() => {
+    if (modalSlotInfo.slots.length > 0 && !modalSlotInfo.slots.includes(modalSlot)) {
+      setModalSlot(modalSlotInfo.slots[0]);
+    } else if (modalSlotInfo.slots.length === 0) {
+      setModalSlot('');
+    }
+  }, [modalSlotInfo, modalSlot]);
+
   // Open Quick Booking Modal for a creator
   const handleOpenBookingModal = (inf: InfluencerProfile) => {
     setBookingInfluencer(inf);
@@ -103,8 +130,10 @@ export const UserHome: React.FC = () => {
     setModalDuration(10);
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    setModalDate(d.toISOString().split('T')[0]);
-    setModalSlot(inf.availability?.timeSlots?.[0] || '06:00 PM');
+    const nextDate = d.toISOString().split('T')[0];
+    setModalDate(nextDate);
+    const slotCheck = getAvailableSlotsForDate(inf, nextDate, bookings);
+    setModalSlot(slotCheck.slots[0] || '');
   };
 
   // Compute calculated price for modal
@@ -243,10 +272,10 @@ export const UserHome: React.FC = () => {
 
         {/* Category Horizontal Pills */}
         <div className="pt-2 border-t border-slate-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {CATEGORIES.map(cat => (
+          {categories.map(cat => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
+              onClick={() => setSelectedCategory(cat as 'All' | Category)}
               className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${selectedCategory === cat
                 ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25 ring-1 ring-brand-400/30'
                 : 'bg-white text-slate-600 hover:text-[#0B132B] hover:bg-slate-50 border border-slate-200/90 shadow-2xs'
@@ -609,16 +638,27 @@ export const UserHome: React.FC = () => {
                   <select
                     value={modalSlot}
                     onChange={e => setModalSlot(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-brand-500 text-xs cursor-pointer"
+                    disabled={!modalSlotInfo.available}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-brand-500 text-xs cursor-pointer disabled:opacity-60"
                   >
-                    {bookingInfluencer.availability?.timeSlots?.map(slot => (
-                      <option key={slot} value={slot}>
-                        {slot}
-                      </option>
-                    ))}
+                    {modalSlotInfo.slots.length === 0 ? (
+                      <option value="">No slots available</option>
+                    ) : (
+                      modalSlotInfo.slots.map(slot => (
+                        <option key={slot} value={slot}>
+                          {slot}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>
+
+              {!modalSlotInfo.available && modalSlotInfo.reason && (
+                <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                  {modalSlotInfo.reason}
+                </p>
+              )}
 
               {/* Dark Navy Session Fee Banner matching Image 2 */}
               <div className="p-4 sm:p-5 rounded-2xl bg-[#0B132B] text-white flex items-center justify-between shadow-md">
@@ -654,7 +694,8 @@ export const UserHome: React.FC = () => {
               <button
                 type="button"
                 onClick={handleProceedToPayment}
-                className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-extrabold text-xs shadow-md shadow-brand-500/25 transition-all cursor-pointer flex items-center justify-center gap-2"
+                disabled={!modalSlotInfo.available || !modalSlot}
+                className="flex-1 py-3 px-6 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white font-extrabold text-xs shadow-md shadow-brand-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>Proceed to Payment</span>
                 <ArrowRight className="w-4 h-4" />

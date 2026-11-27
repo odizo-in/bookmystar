@@ -3,11 +3,12 @@ import { z } from 'zod';
 export const updateProfileSchema = z.object({
   body: z.object({
     name: z.string().min(2).optional(),
-    avatar: z.string().url().optional(),
+    avatar: z.string().optional(),
     bio: z.string().max(1000).optional(),
     category: z.string().optional(),
     dob: z.string().optional(),
     age: z.number().int().min(18).optional(),
+    social: z.record(z.string()).optional(),
   }),
 });
 

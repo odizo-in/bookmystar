@@ -80,6 +80,39 @@ export class CreatorController {
       next(error);
     }
   }
+
+  async addMedia(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const creatorId = req.user?.profileId;
+      if (!creatorId) {
+        res.status(403).json({ success: false, message: 'Creator profile not linked.' });
+        return;
+      }
+      const media = await creatorService.addMedia(creatorId, {
+        title: req.body.title,
+        description: req.body.description,
+        url: req.body.url,
+        type: (req.body.type || 'IMAGE').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+      });
+      res.status(201).json({ success: true, data: media });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteMedia(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const creatorId = req.user?.profileId;
+      if (!creatorId) {
+        res.status(403).json({ success: false, message: 'Creator profile not linked.' });
+        return;
+      }
+      const result = await creatorService.deleteMedia(creatorId, req.params.id);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const creatorController = new CreatorController();

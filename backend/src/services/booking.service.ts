@@ -5,6 +5,7 @@ import { razorpayService } from '../integrations/payments/razorpay';
 import { CallType, BookingStatus, PaymentStatus, EscrowStatus } from '../config/prisma';
 import { broadcastBookingCreatedEvent } from '../sockets/call.socket';
 import { getMongoDb, ObjectId } from '../config/mongoDirect';
+import { HttpError } from '../middleware/error.middleware';
 
 export class BookingService {
   /**
@@ -24,7 +25,7 @@ export class BookingService {
         creatorId: data.creatorId,
         scheduledDate: data.scheduledDate,
         scheduledTime: data.scheduledTime,
-        bookingStatus: { in: ['CONFIRMED', 'COMPLETED'] },
+        bookingStatus: { in: ['PENDING', 'ACCEPTED', 'CONFIRMED', 'COMPLETED'] },
       },
     });
 
@@ -228,36 +229,6 @@ export class BookingService {
       }
     }
 
-    // Fallback to primary seeded fan (Aarav Sharma) or first available
-    const primaryUser = await mongoDb.collection('User').findOne({ email: 'aarav.sharma@gmail.com' });
-    if (primaryUser) {
-      const primaryFan = await mongoDb.collection('FanProfile').findOne({
-        $or: [{ userId: primaryUser._id }, { userId: primaryUser._id.toString() }]
-      });
-      if (primaryFan) {
-        return {
-          id: primaryFan._id.toString(),
-          userId: primaryUser._id.toString(),
-          name: primaryFan.name || optionalData?.name || 'Aarav Sharma',
-          avatar: primaryFan.avatar,
-          bio: primaryFan.bio,
-          user: { id: primaryUser._id.toString(), email: primaryUser.email, phone: primaryUser.phone },
-        };
-      }
-    }
-
-    const firstFan = await mongoDb.collection('FanProfile').findOne({});
-    if (firstFan) {
-      return {
-        id: firstFan._id.toString(),
-        userId: firstFan.userId?.toString(),
-        name: firstFan.name || optionalData?.name || 'Verified Fan',
-        avatar: firstFan.avatar,
-        bio: firstFan.bio,
-        user: null,
-      };
-    }
-
     return null;
   }
 
@@ -365,16 +336,16 @@ export class BookingService {
       throw new Error('Fan profile not found.');
     }
 
-    // 2. Calculate Financials
+    // 2. Calculate Financials strictly on the server
     const financials = await this.calculatePrice(creator.id, data.callType, data.durationMinutes);
-    const finalAmount = data.amount && data.amount > 0 ? data.amount : financials.totalAmount;
-    const finalCommission = Math.round(finalAmount * 0.15);
-    const finalCreatorEarnings = finalAmount - finalCommission;
+    const finalAmount = financials.totalAmount;
+    const finalCommission = financials.commissionAmount;
+    const finalCreatorEarnings = financials.creatorEarnings;
 
     const bookingRef = `BMS-${Math.floor(10000 + Math.random() * 90000)}`;
 
     // 3. Initialize Razorpay Order
-    let razorpayOrder: any = { id: `order_${bookingRef.toLowerCase()}_${Date.now()}`, amount: finalAmount, currency: 'INR' };
+    let razorpayOrder: any = { id: `order_${bookingRef.toLowerCase()}_${Date.now()}`, amount: finalAmount * 100, currency: 'INR' };
     try {
       razorpayOrder = await razorpayService.createOrder({
         amountINR: finalAmount,
@@ -386,10 +357,10 @@ export class BookingService {
         },
       });
     } catch {
-      // Keep fallback mock order in dev
+      // Fallback order ID when Razorpay test credentials are not configured
     }
 
-    // 4. Create Booking record directly in MongoDB (universal standalone & replica set support)
+    // 4. Create Booking record directly in MongoDB (paymentStatus HELD until verified)
     const mongoDb = await getMongoDb();
     const bookingObjectId = new ObjectId();
     const fanObjectId = new ObjectId(fan.id);
@@ -410,9 +381,9 @@ export class BookingService {
       commissionAmount: finalCommission,
       creatorEarnings: finalCreatorEarnings,
       bookingStatus: 'PENDING',
-      paymentStatus: 'PAID',
+      paymentStatus: 'HELD',
       paymentMethod: data.paymentMethod || 'upi',
-      transactionId: `TXN-UPI-${Math.floor(1000000 + Math.random() * 9000000)}`,
+      transactionId: razorpayOrder.id,
       meetingLink: `https://bookmystar.in/call/room-${bookingRef.toLowerCase()}`,
       notes: data.notes || null,
       createdAt: now,
@@ -454,7 +425,7 @@ export class BookingService {
         amount: finalAmount,
         currency: 'INR',
         method: data.paymentMethod || 'upi',
-        status: 'PAID',
+        status: 'HELD',
         createdAt: now,
         updatedAt: now,
       });
@@ -501,32 +472,7 @@ export class BookingService {
       });
     } catch {}
 
-    // Update fan totals
-    try {
-      await mongoDb.collection('FanProfile').updateOne(
-        { _id: fanObjectId },
-        {
-          $inc: {
-            totalSpent: finalAmount,
-            bookingsCount: 1,
-          },
-        }
-      );
-    } catch {}
-
-    // Update creator wallet escrow balance
-    try {
-      await mongoDb.collection('CreatorWallet').updateOne(
-        { creatorId: creatorObjectId },
-        {
-          $inc: {
-            escrowBalance: finalCreatorEarnings,
-            totalEarned: finalCreatorEarnings,
-          },
-        },
-        { upsert: true }
-      );
-    } catch {}
+    // Note: FanProfile.totalSpent and CreatorWallet.escrowBalance are credited upon payment verification
 
     // 5. Broadcast to connected WebSocket subscribers in real time
     try {
@@ -848,19 +794,42 @@ export class BookingService {
   }
 
   /**
-   * General booking status updater
+   * General booking status updater with participant authorization
    */
-  async updateBookingStatus(bookingIdOrRef: string, status: string, reason?: string) {
+  async updateBookingStatus(
+    bookingIdOrRef: string,
+    status: string,
+    reason?: string,
+    actor?: { userId: string; profileId?: string; role: string }
+  ) {
     const mongoDb = await getMongoDb();
     const query: any = /^[0-9a-fA-F]{24}$/.test(bookingIdOrRef)
       ? { _id: new ObjectId(bookingIdOrRef) }
       : { bookingRef: bookingIdOrRef };
 
+    const existing = await mongoDb.collection('Booking').findOne(query);
+    if (!existing) {
+      throw new HttpError('Booking not found.', 404);
+    }
+
+    if (actor && actor.role !== 'ADMIN') {
+      const fanIdStr = existing.fanId?.toString();
+      const creatorIdStr = existing.creatorId?.toString();
+      const isParticipant =
+        actor.profileId === fanIdStr ||
+        actor.profileId === creatorIdStr ||
+        actor.userId === fanIdStr ||
+        actor.userId === creatorIdStr;
+      if (!isParticipant) {
+        throw new HttpError('Unauthorized to update this booking.', 403);
+      }
+    }
+
     const now = new Date();
     const normalizedStatus = status.toUpperCase();
 
     await mongoDb.collection('Booking').updateOne(
-      query,
+      { _id: existing._id },
       {
         $set: {
           bookingStatus: normalizedStatus,
@@ -870,7 +839,7 @@ export class BookingService {
       }
     );
 
-    const updated = await mongoDb.collection('Booking').findOne(query);
+    const updated = await mongoDb.collection('Booking').findOne({ _id: existing._id });
     return { success: true, booking: updated };
   }
 }

@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { isBookingForInfluencer } from '../../utils/bookingUtils';
+import { creatorApi } from '../../services/api';
 import {
   Calendar,
   CheckCircle2,
@@ -52,6 +53,15 @@ export const InfluencerDashboard: React.FC = () => {
   // Timeframe filter state
   const [timeRange, setTimeRange] = useState<TimeRangeFilter>('7d');
   const [activeDataIndex, setActiveDataIndex] = useState<number | null>(null);
+  const [studioStats, setStudioStats] = useState<any>(null);
+
+  useEffect(() => {
+    creatorApi.getStudioStats()
+      .then((res: any) => {
+        if (res) setStudioStats(res);
+      })
+      .catch(() => {});
+  }, [currentInfluencer.id]);
 
   // Bookings for this influencer
   const creatorBookings = useMemo(() => {
@@ -59,7 +69,7 @@ export const InfluencerDashboard: React.FC = () => {
   }, [bookings, currentInfluencer]);
 
   const upcomingBookings = useMemo(() => {
-    return creatorBookings.filter(b => b.bookingStatus === 'upcoming');
+    return creatorBookings.filter(b => b.bookingStatus === 'upcoming' || b.bookingStatus === 'accepted');
   }, [creatorBookings]);
 
   const completedBookings = useMemo(() => {
@@ -72,14 +82,17 @@ export const InfluencerDashboard: React.FC = () => {
   }, [completedBookings]);
 
   const grossEarnings = useMemo(() => {
+    if (studioStats?.wallet?.totalEarned !== undefined) {
+      return Math.max(studioStats.wallet.totalEarned, totalCompletedEarnings);
+    }
     return Math.max(
       totalCompletedEarnings,
-      currentInfluencer.totalEarnings || currentInfluencer.pendingBalance || 24800
+      currentInfluencer.totalEarnings || currentInfluencer.pendingBalance || 0
     );
-  }, [totalCompletedEarnings, currentInfluencer]);
+  }, [totalCompletedEarnings, currentInfluencer, studioStats]);
 
   const averageBookingValue = useMemo(() => {
-    if (creatorBookings.length === 0) return 1200;
+    if (creatorBookings.length === 0) return 0;
     const totalAmount = creatorBookings.reduce((sum, b) => sum + (b.amount || 0), 0);
     return Math.round(totalAmount / creatorBookings.length);
   }, [creatorBookings]);
@@ -97,44 +110,86 @@ export const InfluencerDashboard: React.FC = () => {
   }, [voiceBookings]);
 
   const totalSplit = videoRevenue + voiceRevenue || 1;
-  const videoPercent = Math.round((videoRevenue / totalSplit) * 100) || 72;
+  const videoPercent = videoRevenue + voiceRevenue > 0 ? Math.round((videoRevenue / totalSplit) * 100) : 50;
   const voicePercent = 100 - videoPercent;
 
-  // Illustrative Chart Dataset per selected timeRange
+  // Dynamic Chart Dataset computed from real creatorBookings
   const chartDataset: ChartDataPoint[] = useMemo(() => {
-    if (timeRange === '7d') {
-      return [
-        { label: 'Mon', fullDate: 'Nov 07', revenue: 3200, bookingsCount: 3, videoRevenue: 2400, voiceRevenue: 800 },
-        { label: 'Tue', fullDate: 'Nov 08', revenue: 4800, bookingsCount: 4, videoRevenue: 3800, voiceRevenue: 1000 },
-        { label: 'Wed', fullDate: 'Nov 09', revenue: 2600, bookingsCount: 2, videoRevenue: 1800, voiceRevenue: 800 },
-        { label: 'Thu', fullDate: 'Nov 10', revenue: 5400, bookingsCount: 5, videoRevenue: 4200, voiceRevenue: 1200 },
-        { label: 'Fri', fullDate: 'Nov 11', revenue: 7200, bookingsCount: 6, videoRevenue: 5600, voiceRevenue: 1600 },
-        { label: 'Sat', fullDate: 'Nov 12', revenue: 8900, bookingsCount: 7, videoRevenue: 7100, voiceRevenue: 1800 },
-        { label: 'Sun', fullDate: 'Nov 13 (Today)', revenue: 6400, bookingsCount: 5, videoRevenue: 4800, voiceRevenue: 1600 },
-      ];
+    const now = new Date();
+    const bucketCount = timeRange === '7d' ? 7 : timeRange === '30d' ? 4 : timeRange === '90d' ? 3 : 4;
+    const buckets: ChartDataPoint[] = [];
+
+    for (let i = bucketCount - 1; i >= 0; i--) {
+      const d = new Date(now);
+      if (timeRange === '7d') {
+        d.setDate(now.getDate() - i);
+        const dateStr = d.toISOString().split('T')[0];
+        const dayBookings = creatorBookings.filter(b => b.scheduledDate === dateStr);
+        const vRev = dayBookings.filter(b => b.callType === 'video').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        const aRev = dayBookings.filter(b => b.callType === 'voice').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        buckets.push({
+          label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+          fullDate: dateStr,
+          revenue: vRev + aRev,
+          bookingsCount: dayBookings.length,
+          videoRevenue: vRev,
+          voiceRevenue: aRev,
+        });
+      } else if (timeRange === '30d') {
+        const endD = new Date(now);
+        endD.setDate(now.getDate() - i * 7);
+        const startD = new Date(endD);
+        startD.setDate(endD.getDate() - 6);
+        const startStr = startD.toISOString().split('T')[0];
+        const endStr = endD.toISOString().split('T')[0];
+        const weekBookings = creatorBookings.filter(b => b.scheduledDate >= startStr && b.scheduledDate <= endStr);
+        const vRev = weekBookings.filter(b => b.callType === 'video').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        const aRev = weekBookings.filter(b => b.callType === 'voice').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        buckets.push({
+          label: `Week ${4 - i}`,
+          fullDate: `${startStr} – ${endStr}`,
+          revenue: vRev + aRev,
+          bookingsCount: weekBookings.length,
+          videoRevenue: vRev,
+          voiceRevenue: aRev,
+        });
+      } else if (timeRange === '90d') {
+        d.setMonth(now.getMonth() - i);
+        const monthPrefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const monthBookings = creatorBookings.filter(b => (b.scheduledDate || '').startsWith(monthPrefix));
+        const vRev = monthBookings.filter(b => b.callType === 'video').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        const aRev = monthBookings.filter(b => b.callType === 'voice').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        buckets.push({
+          label: d.toLocaleDateString('en-US', { month: 'short' }),
+          fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+          revenue: vRev + aRev,
+          bookingsCount: monthBookings.length,
+          videoRevenue: vRev,
+          voiceRevenue: aRev,
+        });
+      } else {
+        const q = 4 - i;
+        const year = now.getFullYear();
+        const startM = (q - 1) * 3 + 1;
+        const endM = q * 3;
+        const qBookings = creatorBookings.filter(b => {
+          const m = parseInt((b.scheduledDate || '').split('-')[1] || '0', 10);
+          return (b.scheduledDate || '').startsWith(String(year)) && m >= startM && m <= endM;
+        });
+        const vRev = qBookings.filter(b => b.callType === 'video').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        const aRev = qBookings.filter(b => b.callType === 'voice').reduce((s, b) => s + (b.influencerEarnings || 0), 0);
+        buckets.push({
+          label: `Q${q}`,
+          fullDate: `Q${q} ${year}`,
+          revenue: vRev + aRev,
+          bookingsCount: qBookings.length,
+          videoRevenue: vRev,
+          voiceRevenue: aRev,
+        });
+      }
     }
-    if (timeRange === '30d') {
-      return [
-        { label: 'Week 1', fullDate: 'Oct 15 - Oct 21', revenue: 16400, bookingsCount: 14, videoRevenue: 12400, voiceRevenue: 4000 },
-        { label: 'Week 2', fullDate: 'Oct 22 - Oct 28', revenue: 21200, bookingsCount: 18, videoRevenue: 16800, voiceRevenue: 4400 },
-        { label: 'Week 3', fullDate: 'Oct 29 - Nov 04', revenue: 19800, bookingsCount: 16, videoRevenue: 14600, voiceRevenue: 5200 },
-        { label: 'Week 4', fullDate: 'Nov 05 - Nov 13', revenue: 28500, bookingsCount: 23, videoRevenue: 22100, voiceRevenue: 6400 },
-      ];
-    }
-    if (timeRange === '90d') {
-      return [
-        { label: 'September', fullDate: 'Sep 2026', revenue: 58200, bookingsCount: 48, videoRevenue: 44200, voiceRevenue: 14000 },
-        { label: 'October', fullDate: 'Oct 2026', revenue: 76400, bookingsCount: 62, videoRevenue: 59100, voiceRevenue: 17300 },
-        { label: 'November (MTD)', fullDate: 'Nov 2026', revenue: 42800, bookingsCount: 35, videoRevenue: 33400, voiceRevenue: 9400 },
-      ];
-    }
-    return [
-      { label: 'Q1', fullDate: 'Jan - Mar 2026', revenue: 142000, bookingsCount: 120, videoRevenue: 108000, voiceRevenue: 34000 },
-      { label: 'Q2', fullDate: 'Apr - Jun 2026', revenue: 188500, bookingsCount: 154, videoRevenue: 145000, voiceRevenue: 43500 },
-      { label: 'Q3', fullDate: 'Jul - Sep 2026', revenue: 215000, bookingsCount: 178, videoRevenue: 168000, voiceRevenue: 47000 },
-      { label: 'Q4 (Current)', fullDate: 'Oct - Dec 2026', revenue: 129000, bookingsCount: 105, videoRevenue: 101000, voiceRevenue: 28000 },
-    ];
-  }, [timeRange]);
+    return buckets;
+  }, [timeRange, creatorBookings]);
 
   const maxRevenue = useMemo(() => {
     return Math.max(...chartDataset.map(d => d.revenue), 1000);

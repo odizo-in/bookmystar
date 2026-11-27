@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CoreCreatorDetails } from './CoreCreatorDetails';
+import { creatorApi } from '../../services/api';
 import {
   User,
   Image,
@@ -21,11 +22,43 @@ export const InfluencerContentProfile: React.FC = () => {
     currentInfluencer,
     addGalleryItem,
     deleteGalleryItem,
-    setSelectedInfluencerId,
-    setActiveView
+    updateInfluencerProfile,
+    showToast
   } = useApp();
 
+  if (!currentInfluencer) return null;
+
   const [activeTab, setActiveTab] = useState<'core' | 'gallery' | 'kyc'>('core');
+  const [kycDocType, setKycDocType] = useState<'AADHAAR' | 'PAN' | 'PASSPORT'>('PAN');
+  const [kycDocName, setKycDocName] = useState(currentInfluencer.idDocName || '');
+  const [kycDocUrl, setKycDocUrl] = useState(currentInfluencer.idDocUrl || '');
+  const [isSubmittingKyc, setIsSubmittingKyc] = useState(false);
+
+  const handleSubmitKyc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kycDocUrl.trim() || !kycDocName.trim()) {
+      showToast('Please provide document name and valid URL.');
+      return;
+    }
+    setIsSubmittingKyc(true);
+    try {
+      await creatorApi.submitKyc({
+        idDocType: kycDocType,
+        idDocUrl: kycDocUrl.trim(),
+        idDocName: kycDocName.trim(),
+      });
+      updateInfluencerProfile(currentInfluencer.id, {
+        verificationStatus: 'pending',
+        idDocName: kycDocName.trim(),
+        idDocUrl: kycDocUrl.trim(),
+      });
+      showToast('KYC documents submitted for verification.');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to submit KYC documents.');
+    } finally {
+      setIsSubmittingKyc(false);
+    }
+  };
 
   // Media upload modal/form
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -282,6 +315,44 @@ export const InfluencerContentProfile: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            <form onSubmit={handleSubmitKyc} className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4 text-xs">
+              <div className="font-bold text-[#172554]">Submit / Update KYC Document</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select
+                  value={kycDocType}
+                  onChange={e => setKycDocType(e.target.value as any)}
+                  className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800"
+                >
+                  <option value="PAN">PAN Card</option>
+                  <option value="AADHAAR">Aadhaar Card</option>
+                  <option value="PASSPORT">Passport</option>
+                </select>
+                <input
+                  type="text"
+                  value={kycDocName}
+                  onChange={e => setKycDocName(e.target.value)}
+                  placeholder="Document filename (e.g. PAN_Card.pdf)"
+                  className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800"
+                  required
+                />
+                <input
+                  type="url"
+                  value={kycDocUrl}
+                  onChange={e => setKycDocUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmittingKyc}
+                className="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+              >
+                {isSubmittingKyc ? 'Submitting...' : 'Submit KYC for Review'}
+              </button>
+            </form>
 
           </div>
         </div>

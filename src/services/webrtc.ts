@@ -64,9 +64,12 @@ export class WebRTCService {
   /**
    * Start 1-to-1 WebRTC Call Session
    */
-  public async joinCall(booking: Booking, isInfluencer: boolean) {
+  public async joinCall(booking: Booking, isInfluencer: boolean, customIceServers?: RTCIceServer[]) {
     this.booking = booking;
     this.isInfluencer = isInfluencer;
+    if (customIceServers && customIceServers.length > 0) {
+      this.iceServers = customIceServers;
+    }
     this.roomName = `room-${booking.bookingRef.toLowerCase()}`;
     // Fan is typically the initiator of the call session
     this.isInitiator = !isInfluencer;

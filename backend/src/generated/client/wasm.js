@@ -493,6 +493,9 @@ exports.CallType = exports.$Enums.CallType = {
 };
 
 exports.BookingStatus = exports.$Enums.BookingStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
   CONFIRMED: 'CONFIRMED',
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',

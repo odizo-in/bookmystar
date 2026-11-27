@@ -31,7 +31,7 @@ interface TermSection {
 }
 
 export const InfluencerTermsConditions: React.FC = () => {
-  const { currentInfluencer, showToast } = useApp();
+  const { currentInfluencer, navigate } = useApp();
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
   const toggleSection = (id: string) => {
@@ -398,8 +398,8 @@ export const InfluencerTermsConditions: React.FC = () => {
           </a>
           <button
             type="button"
-            onClick={() => showToast('You can file a formal grievance via the Reviews & Grievances tab.')}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+            onClick={() => navigate('/influencer/reviews')}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
           >
             File Safety Ticket
           </button>

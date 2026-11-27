@@ -22,10 +22,19 @@ export class CallController {
 
   async endCallSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
       const { roomName } = req.params;
       const { actualDurationSec, terminationReason } = req.body;
 
-      const result = await callService.endCallSession(roomName, actualDurationSec, terminationReason);
+      const result = await callService.endCallSession(
+        roomName,
+        Number(actualDurationSec) || 0,
+        terminationReason,
+        { userId: req.user.id, role: req.user.role }
+      );
       res.status(200).json({
         success: true,
         message: 'Call session concluded and ledger updated.',

@@ -17,19 +17,58 @@ import {
   Sparkles
 } from 'lucide-react';
 import { Booking } from '../../types';
+import { bookingApi } from '../../services/api';
 
 export const CheckoutModal: React.FC = () => {
   const { checkoutFlow, closeCheckout, createBooking, startCall } = useApp();
 
   const [selectedMethod, setSelectedMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
   const [upiId, setUpiId] = useState('');
-  const [cardNumber, setCardNumber] = useState('4532 8812 9021 3418');
-  const [cardExpiry, setCardExpiry] = useState('08/29');
-  const [cardCvv, setCardCvv] = useState('412');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
   const [selectedBank, setSelectedBank] = useState('HDFC Bank');
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
+  const [serverPricing, setServerPricing] = useState<{ baseRate: number; gstAmount: number; totalAmount: number } | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!checkoutFlow) return;
+    let locked = false;
+    setCheckoutError(null);
+
+    bookingApi.calculatePrice(
+      checkoutFlow.influencer.id,
+      checkoutFlow.callType.toUpperCase(),
+      checkoutFlow.duration
+    ).then((res: any) => {
+      if (res && typeof res.totalAmount === 'number') {
+        setServerPricing({ baseRate: res.baseRate, gstAmount: res.gstAmount, totalAmount: res.totalAmount });
+      }
+    }).catch(() => {});
+
+    bookingApi.lockSlot({
+      creatorId: checkoutFlow.influencer.id,
+      scheduledDate: checkoutFlow.scheduledDate,
+      scheduledTime: checkoutFlow.scheduledTime,
+    }).then(() => {
+      locked = true;
+    }).catch((err: any) => {
+      if (err?.message) setCheckoutError(err.message);
+    });
+
+    return () => {
+      if (locked && !confirmedBooking) {
+        bookingApi.releaseSlot({
+          creatorId: checkoutFlow.influencer.id,
+          scheduledDate: checkoutFlow.scheduledDate,
+          scheduledTime: checkoutFlow.scheduledTime,
+        }).catch(() => {});
+      }
+    };
+  }, [checkoutFlow?.influencer.id, checkoutFlow?.scheduledDate, checkoutFlow?.scheduledTime]);
 
   useEffect(() => {
     if (checkoutFlow) {
@@ -57,17 +96,15 @@ export const CheckoutModal: React.FC = () => {
 
   const { influencer, callType, duration, scheduledDate, scheduledTime, price } = checkoutFlow;
 
-  const basePrice = price;
-  const platformFee = Math.round(basePrice * 0.05); // 5% convenience fee
-  const gstAmount = Math.round((basePrice + platformFee) * 0.18); // 18% GST
-  const totalPrice = basePrice + platformFee + gstAmount;
+  const basePrice = serverPricing?.baseRate ?? price;
+  const platformFee = serverPricing ? 0 : Math.round(basePrice * 0.05);
+  const gstAmount = serverPricing?.gstAmount ?? Math.round((basePrice + platformFee) * 0.18);
+  const totalPrice = serverPricing?.totalAmount ?? (basePrice + platformFee + gstAmount);
 
   const handlePayNow = async () => {
     setIsProcessing(true);
+    setCheckoutError(null);
     try {
-      // Simulate payment gateway handshake delay
-      await new Promise(r => setTimeout(r, 1200));
-
       const newBooking = await createBooking({
         influencerId: influencer.id,
         callType,
@@ -79,8 +116,8 @@ export const CheckoutModal: React.FC = () => {
       });
 
       setConfirmedBooking(newBooking);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setCheckoutError(err?.message || 'Payment verification failed.');
     } finally {
       setIsProcessing(false);
     }
@@ -412,6 +449,12 @@ export const CheckoutModal: React.FC = () => {
                   <strong className="font-bold text-[#15192B]">100% Protection Policy:</strong> Free cancellation up to 4 hours before the session. If the creator fails to attend or technical issues interrupt the call, a full refund is immediately credited.
                 </span>
               </div>
+
+              {checkoutError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {checkoutError}
+                </div>
+              )}
 
               {/* 6. Submit Payment CTA */}
               <button

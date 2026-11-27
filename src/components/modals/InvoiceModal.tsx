@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Booking } from '../../types';
+import { paymentApi } from '../../services/api';
 import { X, Printer, Download, Sparkles, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 interface InvoiceModalProps {
@@ -9,6 +10,16 @@ interface InvoiceModalProps {
 }
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) => {
+  const [serverInvoice, setServerInvoice] = useState<{ invoiceRef?: string; subtotal?: number; gstAmount?: number; totalAmount?: number } | null>(null);
+
+  useEffect(() => {
+    paymentApi.getInvoice(booking.bookingRef)
+      .then((inv: any) => {
+        if (inv) setServerInvoice(inv);
+      })
+      .catch(() => {});
+  }, [booking.bookingRef]);
+
   const handlePrint = () => {
     window.print();
   };
@@ -29,8 +40,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) 
     };
   }, [onClose]);
 
-  const gstAmount = Math.round(booking.amount * 0.1525); // ~18% reverse tax approx
-  const baseAmount = booking.amount - gstAmount;
+  const gstAmount = serverInvoice?.gstAmount ?? Math.round(booking.amount * 0.1525);
+  const baseAmount = serverInvoice?.subtotal ?? (booking.amount - gstAmount);
+  const totalAmount = serverInvoice?.totalAmount ?? booking.amount;
 
   const modalContent = (
     <div
@@ -138,7 +150,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) 
                 </tr>
                 <tr className="bg-slate-50/80 font-bold text-sm text-slate-900">
                   <td colSpan={3} className="py-3.5 px-4 text-right">Total Amount Paid:</td>
-                  <td className="py-3.5 px-4 text-right text-purple-700 font-extrabold text-base">₹{booking.amount}</td>
+                  <td className="py-3.5 px-4 text-right text-purple-700 font-extrabold text-base">₹{totalAmount}</td>
                 </tr>
               </tbody>
             </table>

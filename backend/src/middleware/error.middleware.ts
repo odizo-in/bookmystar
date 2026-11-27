@@ -6,6 +6,18 @@ export interface AppError extends Error {
   errors?: any[];
 }
 
+export class HttpError extends Error implements AppError {
+  statusCode: number;
+  errors?: any[];
+
+  constructor(message: string, statusCode = 400, errors?: any[]) {
+    super(message);
+    this.name = 'HttpError';
+    this.statusCode = statusCode;
+    this.errors = errors;
+  }
+}
+
 export const errorHandler = (
   err: AppError,
   req: Request,

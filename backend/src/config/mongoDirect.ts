@@ -9,7 +9,9 @@ export const getMongoDb = async (): Promise<Db> => {
   const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/bookmystar?directConnection=true';
   client = new MongoClient(uri);
   await client.connect();
-  db = client.db('bookmystar');
+  const dbNameMatch = uri.match(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/);
+  const dbName = dbNameMatch?.[1] ? decodeURIComponent(dbNameMatch[1]) : 'bookmystar';
+  db = client.db(dbName);
   return db;
 };
 

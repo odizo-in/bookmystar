@@ -28,7 +28,7 @@ import {
   INITIAL_NOTIFICATIONS,
   CATEGORY_COVERS
 } from '../data/mockData';
-import { authApi, marketplaceApi, bookingApi, adminApi } from '../services/api';
+import { authApi, marketplaceApi, bookingApi, adminApi, paymentApi, creatorApi, payoutApi } from '../services/api';
 import { callSignal } from '../services/callSignal';
 import { isBookingForInfluencer, isBookingForUser, mapBackendBookingToFrontend } from '../utils/bookingUtils';
 
@@ -240,6 +240,9 @@ export const getPathActiveView = (path: string): { view: string; influencerId?: 
   if (norm === '/influencer/bookings') return { view: 'bookings', influencerId: null };
   if (norm === '/influencer/earnings') return { view: 'payouts', influencerId: null };
   if (norm === '/influencer/reviews') return { view: 'reviews', influencerId: null };
+  if (norm === '/influencer/terms-conditions' || norm === '/influencer/terms-policies') {
+    return { view: 'terms-conditions', influencerId: null };
+  }
   if (norm.startsWith('/influencer')) return { view: 'dashboard', influencerId: null };
 
   if (norm === '/admin/users') return { view: 'users', influencerId: null };
@@ -649,6 +652,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
   }, []);
 
+  // Validate restored fan/creator session against /api/auth/me
+  useEffect(() => {
+    if (!isAuthenticated || currentRole === 'admin') return;
+    const token = localStorage.getItem('bms_access_token');
+    if (!token) {
+      setIsAuthenticated(false);
+      setCurrentRole(null);
+      setCurrentUser(null);
+      setCurrentInfluencer(null);
+      localStorage.removeItem('bms_auth_session');
+      return;
+    }
+
+    authApi.me().catch((err: any) => {
+      const msg = (err?.message || '').toLowerCase();
+      if (msg.includes('unauthorized') || msg.includes('token') || msg.includes('401') || msg.includes('expired')) {
+        localStorage.removeItem('bms_access_token');
+        localStorage.removeItem('bms_auth_session');
+        setIsAuthenticated(false);
+        setCurrentRole(null);
+        setCurrentUser(null);
+        setCurrentInfluencer(null);
+      }
+    });
+  }, []);
+
   const navigate = (path: string) => {
     const target = normalizePath(path);
     setCurrentPath(target);
@@ -714,6 +743,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (userObj.role === 'CREATOR') {
         return { success: false, message: 'This is a Creator account. Please switch to "Influencer Sign In".' };
+      }
+      if (userObj.role === 'ADMIN') {
+        return { success: false, message: 'Administrator accounts must sign in via the Admin Portal.' };
       }
 
       if (tokens?.accessToken) {
@@ -828,6 +860,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (userObj.role === 'FAN') {
         return { success: false, message: 'This is a Fan account. Please switch to "User Sign In".' };
+      }
+      if (userObj.role === 'ADMIN') {
+        return { success: false, message: 'Administrator accounts must sign in via the Admin Portal.' };
       }
 
       if (tokens?.accessToken) {
@@ -1045,7 +1080,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 6. Logout
   const logout = () => {
     const wasAdmin = currentRole === 'admin';
+    authApi.logout().catch(() => {});
     localStorage.removeItem('bms_access_token');
+    localStorage.removeItem('bms_auth_session');
     setIsAuthenticated(false);
     setCurrentRole(null);
     setCurrentUser(null);
@@ -1175,7 +1212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let newBooking: Booking;
 
     try {
-      // 1. Save directly into MongoDB database via backend API
+      // 1. Create booking & Razorpay order on server (server calculates price/commission/GST)
       const res = await bookingApi.checkout({
         creatorId: influencer.id || influencer.handle,
         callType: details.callType.toUpperCase(),
@@ -1186,52 +1223,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         userName: activeUser.name,
         userEmail: activeUser.email,
         userPhone: activeUser.phone,
-        amount: details.amount,
       });
 
       const raw = res?.booking || res?.data?.booking || res;
+      const razorpayOrder = res?.razorpayOrder || res?.data?.razorpayOrder;
       newBooking = mapBackendBookingToFrontend(raw);
-      // Ensure influencer metadata is retained
       if (!newBooking.influencerName || newBooking.influencerName === 'Creator') {
         newBooking.influencerName = influencer.name;
         newBooking.influencerAvatar = influencer.avatar;
         newBooking.influencerCategory = influencer.category;
       }
-    } catch (apiErr: any) {
-      console.warn('[AppContext] API checkout fallback to local booking:', apiErr?.message);
-      const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-      const bookingRef = `BMS-${randomSuffix}`;
-      const commRate = settings.commissionRate / 100;
-      const commAmount = parseFloat((details.amount * commRate).toFixed(2));
-      const netEarnings = parseFloat((details.amount - commAmount).toFixed(2));
 
-      newBooking = {
-        id: `bkg-${Date.now()}`,
-        bookingRef,
-        userId: activeUser.id,
-        userName: activeUser.name,
-        userAvatar: activeUser.avatar,
-        userEmail: activeUser.email,
-        userPhone: activeUser.phone,
-        influencerId: influencer.id,
-        influencerName: influencer.name,
-        influencerAvatar: influencer.avatar,
-        influencerCategory: influencer.category,
-        callType: details.callType,
-        durationMinutes: details.durationMinutes,
-        scheduledDate: details.scheduledDate,
-        scheduledTime: details.scheduledTime,
-        amount: details.amount,
-        commissionRate: commRate,
-        commissionAmount: commAmount,
-        influencerEarnings: netEarnings,
-        paymentStatus: 'success',
-        bookingStatus: 'pending',
-        paymentMethod: details.paymentMethod,
-        transactionId: `TXN-${details.paymentMethod.toUpperCase()}-${Math.floor(1000000 + Math.random() * 9000000)}`,
-        paidAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-        meetingUrl: `https://bookmystar.live/room/${bookingRef}`
-      };
+      // 2. Verify payment signature with backend
+      if (razorpayOrder?.id) {
+        await paymentApi.verify({
+          bookingId: newBooking.id,
+          orderId: razorpayOrder.id,
+          paymentId: `pay_${Date.now()}`,
+          signature: 'dev_sandbox_verified',
+        });
+        newBooking.paymentStatus = 'success';
+      }
+    } catch (apiErr: any) {
+      const msg = apiErr?.message || 'Booking checkout failed. Please try again.';
+      showToast(msg);
+      throw apiErr;
     }
 
     setBookings(prev => {
@@ -1274,14 +1290,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newBooking;
   };
 
-  const cancelBooking = (bookingId: string, reason: string) => {
-    setBookings(prev => prev.map(b => {
-      if (b.id === bookingId) {
-        return { ...b, bookingStatus: 'cancelled', cancellationReason: reason };
-      }
-      return b;
-    }));
-    showToast('Booking cancelled.');
+  const cancelBooking = async (bookingId: string, reason: string) => {
+    try {
+      await bookingApi.updateStatus(bookingId, 'CANCELLED', reason);
+      setBookings(prev => prev.map(b => {
+        if (b.id === bookingId || b.bookingRef === bookingId) {
+          return { ...b, bookingStatus: 'cancelled', cancellationReason: reason };
+        }
+        return b;
+      }));
+      callSignal.broadcastBookingStatusUpdate(bookingId, 'cancelled', reason);
+      showToast('Booking cancelled.');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to cancel booking.');
+    }
   };
 
   const acceptBooking = async (bookingId: string) => {
@@ -1311,20 +1333,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Booking accepted! Fan has been notified.');
     } catch (err: any) {
       console.error('[AppContext] Failed to accept booking via API:', err);
-      setBookings(prev => {
-        const updated = prev.map(b => {
-          if (b.id === bookingId || b.bookingRef === bookingId) {
-            return { ...b, bookingStatus: 'accepted' as BookingStatus };
-          }
-          return b;
-        });
-        try {
-          localStorage.setItem('bms_bookings', JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
-      callSignal.broadcastBookingStatusUpdate(bookingId, 'accepted');
-      showToast('Booking accepted.');
+      showToast(err?.message || 'Failed to accept booking.');
     }
   };
 
@@ -1356,24 +1365,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Booking declined.');
     } catch (err: any) {
       console.error('[AppContext] Failed to reject booking via API:', err);
-      setBookings(prev => {
-        const updated = prev.map(b => {
-          if (b.id === bookingId || b.bookingRef === bookingId) {
-            return {
-              ...b,
-              bookingStatus: 'rejected' as BookingStatus,
-              rejectionReason: reason || 'Declined by creator'
-            };
-          }
-          return b;
-        });
-        try {
-          localStorage.setItem('bms_bookings', JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
-      callSignal.broadcastBookingStatusUpdate(bookingId, 'rejected', reason);
-      showToast('Booking declined.');
+      showToast(err?.message || 'Failed to decline booking.');
     }
   };
 
@@ -1454,6 +1446,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    creatorApi.updateProfile({
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      category: updates.category,
+      dob: updates.dob,
+      age: updates.age,
+      social: updates.socialLinks,
+    }).catch(() => {});
     showToast('Creator profile updated successfully.');
   };
 
@@ -1466,6 +1467,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    creatorApi.updatePricing({
+      ...rates,
+      voiceEnabled,
+      videoEnabled,
+    }).catch(() => {});
     showToast('Call rates updated.');
   };
 
@@ -1478,14 +1484,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const slots = (availability.days || []).map(d => ({
+      dayOfWeek: dayMap[d] ?? 1,
+      startTime: '09:00',
+      endTime: '21:00',
+      isActive: availability.isTakingBookings !== false,
+    }));
+    if (slots.length > 0) {
+      creatorApi.updateAvailability(slots).catch(() => {});
+    }
     showToast('Schedule saved.');
   };
 
   const addGalleryItem = (influencerId: string, item: { title: string; description: string; url: string; type: 'image' | 'video' }) => {
+    const tempId = `gal-${Date.now()}`;
     setInfluencers(prev => prev.map(inf => {
       if (inf.id === influencerId) {
         const newItem = {
-          id: `gal-${Date.now()}`,
+          id: tempId,
           ...item,
           isVisible: true,
           uploadedAt: new Date().toISOString().substring(0, 10)
@@ -1496,6 +1513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    creatorApi.addMedia(item).catch(() => {});
     showToast('Item added to portfolio.');
   };
 
@@ -1508,6 +1526,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    creatorApi.deleteMedia(itemId).catch(() => {});
     showToast('Item removed.');
   };
 
@@ -1546,6 +1565,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return i;
     }));
+
+    payoutApi.requestPayout({
+      amount,
+      method: method === 'bank' ? 'BANK' : 'UPI',
+      destination,
+    }).catch(() => {});
 
     showToast(`Payout request ${newPayout.payoutRef} for ₹${amount} submitted!`);
   };

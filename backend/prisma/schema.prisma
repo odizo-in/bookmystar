@@ -36,6 +36,9 @@ enum CallType {
 }
 
 enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
   CONFIRMED
   COMPLETED
   CANCELLED

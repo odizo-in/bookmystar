@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env';
+import { HttpError } from '../middleware/error.middleware';
 
 export class CallService {
   /**
@@ -20,7 +21,7 @@ export class CallService {
       throw new Error('Booking not found.');
     }
 
-    if (booking.bookingStatus !== 'CONFIRMED' && booking.bookingStatus !== 'COMPLETED') {
+    if (!['CONFIRMED', 'ACCEPTED', 'COMPLETED'].includes(booking.bookingStatus)) {
       throw new Error(`Cannot join call. Booking status is ${booking.bookingStatus}.`);
     }
 
@@ -93,12 +94,33 @@ export class CallService {
   /**
    * End call session and record actual duration
    */
-  async endCallSession(roomName: string, actualDurationSec: number, terminationReason?: string) {
+  async endCallSession(
+    roomName: string,
+    actualDurationSec: number,
+    terminationReason?: string,
+    actor?: { userId: string; role: string }
+  ) {
     const session = await prisma.callSession.findUnique({
       where: { roomName },
+      include: {
+        booking: {
+          include: {
+            fan: true,
+            creator: true,
+          },
+        },
+      },
     });
 
     if (!session) return null;
+
+    if (actor && actor.role !== 'ADMIN') {
+      const isFan = session.booking?.fan?.userId === actor.userId;
+      const isCreator = session.booking?.creator?.userId === actor.userId;
+      if (!isFan && !isCreator) {
+        throw new HttpError('Unauthorized: Only call participants can end this session.', 403);
+      }
+    }
 
     const endedAt = new Date();
     const updated = await prisma.callSession.update({
@@ -118,25 +140,26 @@ export class CallService {
       },
     });
 
-    // Disburse funds from escrow to creator's available wallet balance
+    // Idempotently disburse funds from escrow to creator's available wallet balance
     const escrow = await prisma.escrowTransaction.findUnique({
       where: { bookingId: session.bookingId },
     });
 
     if (escrow && escrow.status === 'HELD') {
-      await prisma.$transaction([
-        prisma.escrowTransaction.update({
-          where: { id: escrow.id },
-          data: { status: 'DISBURSED', releaseDate: endedAt },
-        }),
-        prisma.creatorWallet.update({
+      const claimed = await prisma.escrowTransaction.updateMany({
+        where: { id: escrow.id, status: 'HELD' },
+        data: { status: 'DISBURSED', releaseDate: endedAt },
+      });
+
+      if (claimed.count > 0) {
+        await prisma.creatorWallet.update({
           where: { creatorId: escrow.creatorId },
           data: {
             escrowBalance: { decrement: escrow.netCreatorAmount },
             availableBalance: { increment: escrow.netCreatorAmount },
           },
-        }),
-      ]);
+        });
+      }
     }
 
     return updated;

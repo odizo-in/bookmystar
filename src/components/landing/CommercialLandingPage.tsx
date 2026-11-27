@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Category, CallType, InfluencerProfile } from '../../types';
+import { authApi } from '../../services/api';
 import {
   Sparkles,
   User,
@@ -70,6 +71,7 @@ export const CommercialLandingPage: React.FC = () => {
   const [callTypeFilter, setCallTypeFilter] = useState<'all' | CallType>('all');
   const [maxPrice, setMaxPrice] = useState<number>(3000);
   const [onlyVerified, setOnlyVerified] = useState(false);
+  const [activePolicy, setActivePolicy] = useState<{ title: string; body: string } | null>(null);
 
   // Auth Modal State
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -179,8 +181,8 @@ export const CommercialLandingPage: React.FC = () => {
       });
       if (res.success) setIsAuthModalOpen(false);
     } else {
-      if (!infName.trim() || !infHandle.trim() || !infEmail.trim()) {
-        showToast('Please fill in all creator details.');
+      if (!infName.trim() || !infHandle.trim() || !infEmail.trim() || !infPassword || infPassword.length < 6) {
+        showToast(!infPassword || infPassword.length < 6 ? 'Please enter a password of at least 6 characters.' : 'Please fill in all creator details.');
         return;
       }
       const finalCategory = (infCategory === 'Other' && infCustomCategory.trim()) 
@@ -201,12 +203,18 @@ export const CommercialLandingPage: React.FC = () => {
   };
 
   // Forgot password submit
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotEmail) return;
-    showToast(`Password reset link sent to ${forgotEmail}. Please check your inbox.`);
-    setShowForgotModal(false);
-    setForgotEmail('');
+    if (!forgotEmail.trim()) return;
+    try {
+      const res: any = await authApi.forgotPassword(forgotEmail.trim());
+      showToast(res?.message || `Password reset link sent to ${forgotEmail}. Please check your inbox.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to process password reset request.');
+    } finally {
+      setShowForgotModal(false);
+      setForgotEmail('');
+    }
   };
 
   // Filtered Creators
@@ -289,7 +297,7 @@ export const CommercialLandingPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <button
               type="button"
-              onClick={() => openAuthWithRole('user', 'signin')}
+              onClick={() => document.getElementById('discover-stars')?.scrollIntoView({ behavior: 'smooth' })}
               className="px-6 py-4 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-orange-glow transition-all flex items-center gap-2 transform active:scale-95 cursor-pointer"
             >
               <span>Explore Stars Now</span>
@@ -375,6 +383,125 @@ export const CommercialLandingPage: React.FC = () => {
             </div>
           </div>
 
+        </div>
+      </section>
+
+      {/* 3. DISCOVER VERIFIED CREATORS DIRECTORY */}
+      <section id="discover-stars" className="py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <span className="text-xs font-bold text-brand-600 uppercase tracking-wider">Live Creator Directory</span>
+              <h2 className="font-heading text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+                Book 1-on-1 Calls With Top Stars
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search creator or @handle..."
+                  className="pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-brand-500 w-52"
+                />
+              </div>
+
+              <select
+                value={selectedCategory}
+                onChange={e => setSelectedCategory(e.target.value as 'All' | Category)}
+                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand-500"
+              >
+                {CATEGORIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <select
+                value={callTypeFilter}
+                onChange={e => setCallTypeFilter(e.target.value as 'all' | CallType)}
+                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand-500"
+              >
+                <option value="all">Voice & Video</option>
+                <option value="video">Video Only</option>
+                <option value="voice">Voice Only</option>
+              </select>
+
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer px-2">
+                <input
+                  type="checkbox"
+                  checked={onlyVerified}
+                  onChange={e => setOnlyVerified(e.target.checked)}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                <span>Verified</span>
+              </label>
+
+              <div className="flex items-center gap-2 text-xs text-slate-600 px-2">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span>Max ₹{maxPrice}</span>
+                <input
+                  type="range"
+                  min={200}
+                  max={5000}
+                  step={100}
+                  value={maxPrice}
+                  onChange={e => setMaxPrice(Number(e.target.value))}
+                  className="w-20 accent-brand-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          {filteredInfluencers.length === 0 ? (
+            <div className="p-10 text-center rounded-3xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+              No creators match your current filters. Try clearing your search or raising the max price.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredInfluencers.slice(0, 6).map(inf => (
+                <div key={inf.id} className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <img src={inf.avatar} alt={inf.name} className="w-14 h-14 rounded-2xl object-cover shrink-0 bg-slate-100" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="font-bold text-slate-900 text-sm truncate">{inf.name}</h3>
+                        {inf.isVerified && <BadgeCheck className="w-4 h-4 text-sky-500 shrink-0" />}
+                      </div>
+                      <p className="text-xs text-brand-600 font-semibold truncate">{inf.handle}</p>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 font-semibold text-slate-700">{inf.category}</span>
+                        <span className="flex items-center gap-0.5 font-bold text-amber-600">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {inf.rating > 0 ? inf.rating.toFixed(1) : '5.0'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 line-clamp-2">{inf.bio}</p>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    <div className="text-xs">
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Starts at</span>
+                      <span className="font-black text-slate-900 text-sm">
+                        ₹{Math.min(inf.voiceCallEnabled ? inf.rates.voice10 : 99999, inf.videoCallEnabled ? inf.rates.video10 : 99999)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleBookStar(inf)}
+                      className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
+                    >
+                      Book Session
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -752,11 +879,11 @@ export const CommercialLandingPage: React.FC = () => {
           <div className="space-y-3">
             <h5 className="font-bold text-white uppercase tracking-wider text-xs">Trust & Legal</h5>
             <ul className="space-y-2 text-slate-400">
-              <li><span className="hover:text-white cursor-pointer">Privacy Policy</span></li>
-              <li><span className="hover:text-white cursor-pointer">Terms of Service</span></li>
-              <li><span className="hover:text-white cursor-pointer">Refund & Cancellation Policy</span></li>
-              <li><span className="hover:text-white cursor-pointer">GST Compliance & Tax Invoicing</span></li>
-              <li><span className="hover:text-white cursor-pointer">WebRTC Call Security</span></li>
+              <li><button type="button" onClick={() => setActivePolicy({ title: 'Privacy Policy', body: 'BookMyStar encrypts personal data and WebRTC media streams end-to-end. Personal contact numbers and emails are never exposed between fans and creators.' })} className="hover:text-white cursor-pointer text-left">Privacy Policy</button></li>
+              <li><button type="button" onClick={() => setActivePolicy({ title: 'Terms of Service', body: 'All 1-on-1 voice and video sessions are for personal engagement only. Unauthorized recording, redistribution, or harassment leads to immediate suspension.' })} className="hover:text-white cursor-pointer text-left">Terms of Service</button></li>
+              <li><button type="button" onClick={() => setActivePolicy({ title: 'Refund & Cancellation Policy', body: 'Declined or creator-cancelled bookings are automatically refunded in full. Escrow funds are only released after verified session completion.' })} className="hover:text-white cursor-pointer text-left">Refund & Cancellation Policy</button></li>
+              <li><button type="button" onClick={() => setActivePolicy({ title: 'GST Compliance & Tax Invoicing', body: 'All bookings include 18% GST and generate compliant tax invoices accessible in your dashboard.' })} className="hover:text-white cursor-pointer text-left">GST Compliance & Tax Invoicing</button></li>
+              <li><button type="button" onClick={() => setActivePolicy({ title: 'WebRTC Call Security', body: 'Sessions run over encrypted DTLS/SRTP peer-to-peer WebRTC channels with authenticated room tokens and automatic session expiry.' })} className="hover:text-white cursor-pointer text-left">WebRTC Call Security</button></li>
             </ul>
           </div>
 
@@ -1101,6 +1228,19 @@ export const CommercialLandingPage: React.FC = () => {
                       />
                     </div>
 
+                    <div>
+                      <label className="block text-slate-700 font-bold mb-1">Create Password</label>
+                      <input
+                        type="password"
+                        value={infPassword}
+                        onChange={e => setInfPassword(e.target.value)}
+                        placeholder="Min. 6 characters"
+                        minLength={6}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500"
+                        required
+                      />
+                    </div>
+
                     <button
                       type="submit"
                       className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition-all"
@@ -1176,6 +1316,27 @@ export const CommercialLandingPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {activePolicy && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h4 className="font-bold text-slate-900 text-base">{activePolicy.title}</h4>
+              <button type="button" onClick={() => setActivePolicy(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{activePolicy.body}</p>
+            <button
+              type="button"
+              onClick={() => setActivePolicy(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}

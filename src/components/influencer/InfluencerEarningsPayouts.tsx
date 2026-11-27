@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { payoutApi } from '../../services/api';
 import {
   Wallet,
   TrendingUp,
@@ -34,6 +35,15 @@ export const InfluencerEarningsPayouts: React.FC = () => {
   const [bankAccNumber, setBankAccNumber] = useState(currentInfluencer.payoutDetails?.accountNumber || '5010049281920');
   const [bankIfsc, setBankIfsc] = useState(currentInfluencer.payoutDetails?.ifsc || 'HDFC0001244');
   const [bankName, setBankName] = useState(currentInfluencer.payoutDetails?.bankName || 'HDFC Bank');
+  const [livePayouts, setLivePayouts] = useState<any[] | null>(null);
+
+  useEffect(() => {
+    payoutApi.getMyPayouts()
+      .then((res: any) => {
+        if (Array.isArray(res)) setLivePayouts(res);
+      })
+      .catch(() => {});
+  }, [currentInfluencer.id]);
 
   // ESC key and body scroll lock for withdrawal modal
   useEffect(() => {
@@ -56,7 +66,21 @@ export const InfluencerEarningsPayouts: React.FC = () => {
 
   // Bookings and payouts for this influencer
   const creatorBookings = bookings.filter(b => b.influencerId === currentInfluencer.id);
-  const creatorPayouts = payouts.filter(p => p.influencerId === currentInfluencer.id);
+  const creatorPayouts = livePayouts && livePayouts.length > 0
+    ? livePayouts.map((p: any) => ({
+        id: p.id,
+        payoutRef: p.payoutRef,
+        influencerId: p.creatorId || currentInfluencer.id,
+        influencerName: currentInfluencer.name,
+        influencerAvatar: currentInfluencer.avatar,
+        amount: p.amount,
+        method: (p.method || 'upi').toLowerCase(),
+        destination: p.destination,
+        status: (p.status || 'pending').toLowerCase(),
+        utrRef: p.utrRef,
+        requestedAt: p.createdAt ? String(p.createdAt).slice(0, 16).replace('T', ' ') : '',
+      }))
+    : payouts.filter(p => p.influencerId === currentInfluencer.id);
 
   // Revenue breakdown: voice vs video
   const videoRevenue = creatorBookings

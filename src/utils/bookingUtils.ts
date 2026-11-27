@@ -190,3 +190,66 @@ export const computeEndTime = (startTime: string, durationMinutes: number = 15):
     return startTime;
   }
 };
+
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+/**
+ * Returns real available time slots for a creator on a specific YYYY-MM-DD date,
+ * checking isTakingBookings, blockedDates, weeklySchedule/days, and existing bookings.
+ */
+export const getAvailableSlotsForDate = (
+  influencer: InfluencerProfile | null | undefined,
+  dateStr: string,
+  bookings: Booking[]
+): { available: boolean; reason?: string; slots: string[] } => {
+  if (!influencer) {
+    return { available: false, reason: 'Creator not found.', slots: [] };
+  }
+
+  const availability = influencer.availability;
+  if (!availability) {
+    return { available: false, reason: 'Creator has not configured availability yet.', slots: [] };
+  }
+
+  if (availability.isTakingBookings === false) {
+    return { available: false, reason: 'Creator is currently not accepting new bookings.', slots: [] };
+  }
+
+  if (availability.blockedDates?.includes(dateStr) || availability.customDateOverrides?.[dateStr]?.isUnavailable) {
+    return { available: false, reason: 'Creator is unavailable on this blocked date.', slots: [] };
+  }
+
+  const parsedDate = new Date(`${dateStr}T00:00:00`);
+  const dayName = !Number.isNaN(parsedDate.getTime()) ? WEEKDAY_NAMES[parsedDate.getDay()] : null;
+
+  const candidateSlots = availability.timeSlots || [];
+
+  const weeklyEntry = dayName && Array.isArray(availability.weeklySchedule)
+    ? availability.weeklySchedule.find(d => d.short === dayName)
+    : undefined;
+
+  if (weeklyEntry) {
+    if (!weeklyEntry.enabled) {
+      return { available: false, reason: `Creator is not available on ${dayName}.`, slots: [] };
+    }
+  } else if (dayName && availability.days && availability.days.length > 0 && !availability.days.includes(dayName)) {
+    return { available: false, reason: `Creator is not available on ${dayName}.`, slots: [] };
+  }
+
+  const bookedTimes = new Set(
+    bookings
+      .filter(b =>
+        isBookingForInfluencer(b, influencer) &&
+        b.scheduledDate === dateStr &&
+        !['cancelled', 'rejected', 'refunded'].includes(b.bookingStatus)
+      )
+      .map(b => b.scheduledTime.trim().toLowerCase())
+  );
+
+  const openSlots = candidateSlots.filter(slot => !bookedTimes.has(slot.trim().toLowerCase()));
+  if (openSlots.length === 0) {
+    return { available: false, reason: 'All slots for this date are already booked.', slots: [] };
+  }
+
+  return { available: true, slots: openSlots };
+};

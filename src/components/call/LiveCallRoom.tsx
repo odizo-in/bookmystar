@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { callSignal } from '../../services/callSignal';
 import { WebRTCService, WebRTCConnectionStatus } from '../../services/webrtc';
+import { callApi, reviewApi, grievanceApi } from '../../services/api';
 import { 
   Mic, 
   MicOff, 
@@ -126,9 +127,21 @@ export const LiveCallRoom: React.FC = () => {
     });
 
     webrtcRef.current = webrtc;
-    webrtc.joinCall(booking, isInfluencerPerspective);
+    let cancelled = false;
+    callApi.getToken(booking.bookingRef)
+      .then((res: any) => {
+        if (!cancelled) {
+          webrtc.joinCall(booking, isInfluencerPerspective, res?.iceServers);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          webrtc.joinCall(booking, isInfluencerPerspective);
+        }
+      });
 
     return () => {
+      cancelled = true;
       webrtc.leaveCall();
       webrtcRef.current = null;
     };
@@ -252,6 +265,11 @@ export const LiveCallRoom: React.FC = () => {
   };
 
   const handleEndCallClicked = () => {
+    const roomName = `room-${booking.bookingRef.toLowerCase()}`;
+    const totalSecs = (booking.durationMinutes || 15) * 60;
+    const elapsedSecs = Math.max(1, totalSecs - secondsLeft);
+    callApi.endSession(roomName, elapsedSecs, 'NORMAL_COMPLETION').catch(() => {});
+
     webrtcRef.current?.leaveCall();
     if (!isInfluencerPerspective) {
       setShowReviewModal(true);
@@ -263,11 +281,18 @@ export const LiveCallRoom: React.FC = () => {
 
   const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
+    const comment = reviewComment || 'Great 1-on-1 session!';
+    reviewApi.create({
+      bookingRef: booking.bookingRef,
+      creatorId: booking.influencerId,
+      rating,
+      comment,
+    }).catch(() => {});
     addReview({
       bookingRef: booking.bookingRef,
       influencerId: booking.influencerId,
       rating,
-      comment: reviewComment || 'Great 1-on-1 session!',
+      comment,
       callType: booking.callType
     });
     setShowReviewModal(false);
@@ -276,6 +301,15 @@ export const LiveCallRoom: React.FC = () => {
 
   const handleSubmitIssueReport = (e: React.FormEvent) => {
     e.preventDefault();
+    const subject = `Call issue reported during ${booking.bookingRef}`;
+    const description = issueDesc || 'Technical malfunction experienced during call session.';
+    grievanceApi.create({
+      category: issueCategory,
+      priority: 'HIGH',
+      subject,
+      description,
+      bookingRef: booking.bookingRef,
+    }).catch(() => {});
     submitGrievance({
       raisedBy: isInfluencerPerspective ? 'influencer' : 'user',
       submitterId: isInfluencerPerspective ? booking.influencerId : booking.userId,
@@ -283,8 +317,8 @@ export const LiveCallRoom: React.FC = () => {
       submitterRole: isInfluencerPerspective ? 'influencer' : 'user',
       category: issueCategory,
       priority: 'high',
-      subject: `Call issue reported during ${booking.bookingRef}`,
-      description: issueDesc || 'Technical malfunction experienced during call session.',
+      subject,
+      description,
       bookingRef: booking.bookingRef
     });
     setShowReportModal(false);

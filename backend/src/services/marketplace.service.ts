@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma';
 import { INITIAL_INFLUENCERS } from '../data/mockData';
+import { HttpError } from '../middleware/error.middleware';
 
 export class MarketplaceService {
   /**
@@ -125,7 +126,7 @@ export class MarketplaceService {
     });
 
     if (!creator) {
-      throw new Error('Creator profile not found.');
+      throw new HttpError('Creator profile not found.', 404);
     }
 
     return creator;

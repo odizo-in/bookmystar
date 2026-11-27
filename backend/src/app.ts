@@ -23,9 +23,14 @@ app.use(
   })
 );
 
-// Request Parsing
+// Request Parsing (capture rawBody for Razorpay webhook HMAC verification)
 app.use(cookieParser());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req: any, _res, buf) => {
+    req.rawBody = buf.toString('utf8');
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Logging

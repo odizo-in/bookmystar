@@ -20,5 +20,7 @@ router.put('/profile', validateRequest(updateProfileSchema), (req, res, next) =>
 router.put('/pricing', validateRequest(updatePricingSchema), (req, res, next) => creatorController.updatePricing(req, res, next));
 router.put('/availability', validateRequest(updateAvailabilitySchema), (req, res, next) => creatorController.updateAvailability(req, res, next));
 router.post('/kyc', validateRequest(submitKycSchema), (req, res, next) => creatorController.submitKyc(req, res, next));
+router.post('/media', (req, res, next) => creatorController.addMedia(req, res, next));
+router.delete('/media/:id', (req, res, next) => creatorController.deleteMedia(req, res, next));
 
 export default router;

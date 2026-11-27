@@ -65,27 +65,25 @@ export class CreatorService {
     endTime: string;
     isActive: boolean;
   }>) {
-    return await prisma.$transaction(async (tx) => {
-      await tx.creatorAvailability.deleteMany({
-        where: { creatorId },
-      });
-
-      const created = await Promise.all(
-        slots.map((s) =>
-          tx.creatorAvailability.create({
-            data: {
-              creatorId,
-              dayOfWeek: s.dayOfWeek,
-              startTime: s.startTime,
-              endTime: s.endTime,
-              isActive: s.isActive,
-            },
-          })
-        )
-      );
-
-      return created;
+    await prisma.creatorAvailability.deleteMany({
+      where: { creatorId },
     });
+
+    const created = await Promise.all(
+      slots.map((s) =>
+        prisma.creatorAvailability.create({
+          data: {
+            creatorId,
+            dayOfWeek: s.dayOfWeek,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            isActive: s.isActive,
+          },
+        })
+      )
+    );
+
+    return created;
   }
 
   /**
@@ -96,37 +94,60 @@ export class CreatorService {
     idDocUrl: string;
     idDocName: string;
   }) {
-    return await prisma.$transaction(async (tx) => {
-      const kyc = await tx.creatorKYC.upsert({
-        where: { creatorId },
-        create: {
-          creatorId,
-          idDocType: docData.idDocType,
-          idDocUrl: docData.idDocUrl,
-          idDocName: docData.idDocName,
-          status: VerificationStatus.PENDING,
-        },
-        update: {
-          idDocType: docData.idDocType,
-          idDocUrl: docData.idDocUrl,
-          idDocName: docData.idDocName,
-          status: VerificationStatus.PENDING,
-          rejectionReason: null,
-          submittedAt: new Date(),
-        },
-      });
-
-      await tx.creatorProfile.update({
-        where: { id: creatorId },
-        data: {
-          verificationStatus: VerificationStatus.PENDING,
-          idDocName: docData.idDocName,
-          idDocUrl: docData.idDocUrl,
-        },
-      });
-
-      return kyc;
+    const kyc = await prisma.creatorKYC.upsert({
+      where: { creatorId },
+      create: {
+        creatorId,
+        idDocType: docData.idDocType,
+        idDocUrl: docData.idDocUrl,
+        idDocName: docData.idDocName,
+        status: VerificationStatus.PENDING,
+      },
+      update: {
+        idDocType: docData.idDocType,
+        idDocUrl: docData.idDocUrl,
+        idDocName: docData.idDocName,
+        status: VerificationStatus.PENDING,
+        rejectionReason: null,
+        submittedAt: new Date(),
+      },
     });
+
+    await prisma.creatorProfile.update({
+      where: { id: creatorId },
+      data: {
+        verificationStatus: VerificationStatus.PENDING,
+        idDocName: docData.idDocName,
+        idDocUrl: docData.idDocUrl,
+      },
+    });
+
+    return kyc;
+  }
+
+  /**
+   * Add portfolio media item
+   */
+  async addMedia(creatorId: string, data: { title: string; description?: string; url: string; type: 'IMAGE' | 'VIDEO' }) {
+    return await prisma.creatorMedia.create({
+      data: {
+        creatorId,
+        title: data.title,
+        description: data.description,
+        url: data.url,
+        type: data.type,
+      },
+    });
+  }
+
+  /**
+   * Delete portfolio media item
+   */
+  async deleteMedia(creatorId: string, mediaId: string) {
+    await prisma.creatorMedia.deleteMany({
+      where: { id: mediaId, creatorId },
+    });
+    return { deleted: true };
   }
 
   /**
@@ -139,7 +160,7 @@ export class CreatorService {
         include: { callPricing: true, kycRecord: true, socialLinks: true },
       }),
       prisma.creatorWallet.findUnique({
-        where: { id: creatorId },
+        where: { creatorId },
       }),
       prisma.booking.count({
         where: { creatorId, bookingStatus: 'COMPLETED' },

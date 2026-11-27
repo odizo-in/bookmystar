@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Category } from '../../types';
+import { authApi } from '../../services/api';
 import {
   Sparkles,
   User,
@@ -69,6 +70,7 @@ export const AuthPage: React.FC = () => {
   // Forgot Password Modal
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
+  const [activePolicy, setActivePolicy] = useState<{ title: string; body: string } | null>(null);
 
   // Handle Role Switch
   const handleRoleSwitch = (role: 'user' | 'influencer') => {
@@ -124,8 +126,12 @@ export const AuthPage: React.FC = () => {
           setAuthError(res.message);
         }
       } else {
-        if (!infName.trim() || !infHandle.trim() || !infEmail.trim()) {
-          showToast('Please fill in your creator details.');
+        if (!infName.trim() || !infHandle.trim() || !infEmail.trim() || !infPassword || infPassword.length < 6) {
+          const msg = !infPassword || infPassword.length < 6
+            ? 'Please enter a password of at least 6 characters.'
+            : 'Please fill in your creator details.';
+          setAuthError(msg);
+          showToast(msg);
           return;
         }
         const finalCategory = (infCategory === 'Other' && infCustomCategory.trim()) 
@@ -151,12 +157,18 @@ export const AuthPage: React.FC = () => {
   };
 
   // Forgot Password Submit
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotEmail) return;
-    showToast(`Password reset link sent to ${forgotEmail}. Please check your inbox.`);
-    setShowForgotModal(false);
-    setForgotEmail('');
+    if (!forgotEmail.trim()) return;
+    try {
+      const res: any = await authApi.forgotPassword(forgotEmail.trim());
+      showToast(res?.message || `Password reset link sent to ${forgotEmail}. Please check your inbox.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Unable to process password reset request.');
+    } finally {
+      setShowForgotModal(false);
+      setForgotEmail('');
+    }
   };
 
   return (
@@ -646,6 +658,19 @@ export const AuthPage: React.FC = () => {
                         />
                       </div>
 
+                      <div>
+                        <label className="block text-slate-700 font-bold mb-1">Create Password</label>
+                        <input
+                          type="password"
+                          value={infPassword}
+                          onChange={e => setInfPassword(e.target.value)}
+                          placeholder="Min. 6 characters"
+                          minLength={6}
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500"
+                          required
+                        />
+                      </div>
+
                       {/* Database Registration Error Banner */}
                       {authError && (
                         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
@@ -742,14 +767,53 @@ export const AuthPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-5 text-slate-500">
-            <span>Privacy Policy</span>
+            <button
+              type="button"
+              onClick={() => setActivePolicy({ title: 'Privacy Policy', body: 'BookMyStar encrypts personal data and WebRTC media streams end-to-end. Phone numbers and emails are never shared between fans and creators.' })}
+              className="hover:text-slate-800 transition-colors cursor-pointer"
+            >
+              Privacy Policy
+            </button>
             <span>•</span>
-            <span>Terms of Service</span>
+            <button
+              type="button"
+              onClick={() => setActivePolicy({ title: 'Terms of Service', body: 'All 1-on-1 voice and video sessions are for personal fan engagement only. Recording, redistribution, or abusive behaviour results in immediate account termination.' })}
+              className="hover:text-slate-800 transition-colors cursor-pointer"
+            >
+              Terms of Service
+            </button>
             <span>•</span>
-            <span>Creator Safety Guidelines</span>
+            <button
+              type="button"
+              onClick={() => setActivePolicy({ title: 'Creator Safety Guidelines', body: 'Creators may end any call immediately if a participant violates community safety standards. Harassment is reported to Trust & Safety for permanent suspension.' })}
+              className="hover:text-slate-800 transition-colors cursor-pointer"
+            >
+              Creator Safety Guidelines
+            </button>
           </div>
         </div>
       </footer>
+
+      {activePolicy && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-soft-lg">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h4 className="font-bold text-slate-900 text-base">{activePolicy.title}</h4>
+              <button type="button" onClick={() => setActivePolicy(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{activePolicy.body}</p>
+            <button
+              type="button"
+              onClick={() => setActivePolicy(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );

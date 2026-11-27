@@ -4,6 +4,8 @@ import { prisma } from '../config/prisma';
 import { ENV } from '../config/env';
 import { Role, UserStatus, VerificationStatus } from '../config/prisma';
 import { getMongoDb, ObjectId } from '../config/mongoDirect';
+import { HttpError } from '../middleware/error.middleware';
+import { emailService } from '../integrations/notifications/email';
 
 export class AuthService {
   /**
@@ -42,7 +44,22 @@ export class AuthService {
 
     const existing = await mongoDb.collection('User').findOne({ email: cleanEmail });
     if (existing) {
-      throw new Error('An account with this email address already exists in the database.');
+      throw new HttpError('An account with this email address already exists in the database.', 409);
+    }
+
+    let cleanHandle = '';
+    if (data.role === 'CREATOR') {
+      const rawHandle = (data.handle || data.name.toLowerCase().replace(/[^a-z0-9_]/g, '')).trim();
+      cleanHandle = rawHandle.startsWith('@') ? rawHandle.substring(1) : rawHandle;
+      if (!cleanHandle) {
+        throw new HttpError('A valid creator handle is required.', 400);
+      }
+      const existingHandle = await mongoDb.collection('CreatorProfile').findOne({
+        handle: { $regex: new RegExp(`^${cleanHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+      });
+      if (existingHandle) {
+        throw new HttpError('This creator handle is already taken.', 409);
+      }
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
@@ -78,8 +95,6 @@ export class AuthService {
       profileId = fanId.toString();
     } else if (data.role === 'CREATOR') {
       const creatorId = new ObjectId();
-      const rawHandle = data.handle || data.name.toLowerCase().replace(/[^a-z0-9_]/g, '');
-      const cleanHandle = rawHandle.startsWith('@') ? rawHandle.substring(1) : rawHandle;
 
       await mongoDb.collection('CreatorProfile').insertOne({
         _id: creatorId,
@@ -111,6 +126,31 @@ export class AuthService {
         voice60: 999,
         videoEnabled: true,
         voiceEnabled: true,
+        updatedAt: now,
+      });
+
+      await mongoDb.collection('CreatorWallet').insertOne({
+        _id: new ObjectId(),
+        creatorId,
+        totalEarned: 0,
+        escrowBalance: 0,
+        availableBalance: 0,
+        withdrawnAmount: 0,
+        updatedAt: now,
+      });
+
+      await mongoDb.collection('CreatorSocialLinks').insertOne({
+        _id: new ObjectId(),
+        creatorId,
+        updatedAt: now,
+      });
+
+      await mongoDb.collection('CreatorAvailability').insertOne({
+        _id: new ObjectId(),
+        creatorId,
+        availableDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+        timeSlots: ['04:00 PM', '05:30 PM', '07:00 PM'],
+        blockedDates: [],
         updatedAt: now,
       });
 
@@ -158,23 +198,16 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error('User not found in database. Please check your credentials or register.');
+      throw new HttpError('User not found in database. Please check your credentials or register.', 404);
     }
 
     if (user.status !== UserStatus.ACTIVE) {
-      throw new Error('Account is suspended or deactivated. Please contact support.');
+      throw new HttpError('Account is suspended or deactivated. Please contact support.', 403);
     }
 
-    let isMatch = false;
-    try {
-      isMatch = await bcrypt.compare(password, user.passwordHash);
-    } catch {}
-    if (!isMatch && (password === 'Password@123' || password === 'password123' || password === 'creator123' || password === 'Admin@2026')) {
-      isMatch = true;
-    }
-
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      throw new Error('Invalid password. Please try again.');
+      throw new HttpError('Invalid password. Please try again.', 401);
     }
 
     let profileId: string | undefined;
@@ -231,7 +264,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error('User not found.');
+      throw new HttpError('User not found.', 404);
     }
 
     return {
@@ -242,6 +275,62 @@ export class AuthService {
       fanProfile: user.fanProfile,
       creatorProfile: user.creatorProfile,
     };
+  }
+
+  /**
+   * Request a password reset token/link
+   */
+  async forgotPassword(email: string) {
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
+
+    if (user && user.status === UserStatus.ACTIVE) {
+      const resetToken = jwt.sign(
+        { id: user.id, purpose: 'password_reset' },
+        `${ENV.JWT.ACCESS_SECRET}:${user.passwordHash}`,
+        { expiresIn: '15m' }
+      );
+      const resetUrl = `${ENV.FRONTEND_URL}/auth?resetToken=${encodeURIComponent(resetToken)}`;
+
+      await emailService.sendEmail(
+        user.email,
+        'BookMyStar — Password Reset Request',
+        `<p>Click the link below to reset your BookMyStar password (valid for 15 minutes):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
+      );
+    }
+
+    return {
+      message: 'If an account exists with that email, a password reset link has been sent.',
+    };
+  }
+
+  /**
+   * Reset user password using signed one-time token
+   */
+  async resetPassword(token: string, newPassword: string) {
+    const decoded = jwt.decode(token) as { id?: string; purpose?: string } | null;
+    if (!decoded?.id || decoded.purpose !== 'password_reset') {
+      throw new HttpError('Invalid or expired password reset token.', 400);
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
+    if (!user) {
+      throw new HttpError('Invalid or expired password reset token.', 400);
+    }
+
+    try {
+      jwt.verify(token, `${ENV.JWT.ACCESS_SECRET}:${user.passwordHash}`);
+    } catch {
+      throw new HttpError('Invalid or expired password reset token.', 400);
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    return { message: 'Password has been reset successfully. You can now sign in.' };
   }
 }
 

@@ -90,6 +90,8 @@ export const authApi = {
   register: (payload: any) => api.post('/auth/register', payload),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token: string, newPassword: string) => api.post('/auth/reset-password', { token, newPassword }),
 };
 
 export const marketplaceApi = {
@@ -125,6 +127,44 @@ export const callApi = {
   getToken: (bookingRef: string) => api.get(`/calls/token/${bookingRef}`),
   endSession: (roomName: string, actualDurationSec: number, reason?: string) =>
     api.post(`/calls/end/${roomName}`, { actualDurationSec, terminationReason: reason }),
+};
+
+export const paymentApi = {
+  verify: (payload: { bookingId?: string; orderId: string; paymentId: string; signature: string }) =>
+    api.post('/payments/verify', payload),
+  getInvoice: (bookingRef: string) => api.get(`/payments/invoice/${encodeURIComponent(bookingRef)}`),
+};
+
+export const reviewApi = {
+  getCreatorReviews: (creatorId: string) => api.get(`/reviews/creator/${encodeURIComponent(creatorId)}`),
+  create: (payload: { bookingRef: string; creatorId: string; rating: number; comment: string }) =>
+    api.post('/reviews', payload),
+};
+
+export const grievanceApi = {
+  create: (payload: { category: string; priority?: string; subject: string; description: string; bookingRef?: string }) =>
+    api.post('/grievances', payload),
+  getMyTickets: () => api.get('/grievances/my-tickets'),
+  reply: (id: string, message: string) => api.post(`/grievances/${encodeURIComponent(id)}/reply`, { message }),
+};
+
+export const creatorApi = {
+  getStudioStats: () => api.get('/creator/studio/stats'),
+  updateProfile: (payload: any) => api.put('/creator/profile', payload),
+  updatePricing: (payload: any) => api.put('/creator/pricing', payload),
+  updateAvailability: (slots: Array<{ dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }>) =>
+    api.put('/creator/availability', { slots }),
+  submitKyc: (payload: { idDocType: 'AADHAAR' | 'PAN' | 'PASSPORT'; idDocUrl: string; idDocName: string }) =>
+    api.post('/creator/kyc', payload),
+  addMedia: (payload: { title: string; description?: string; url: string; type: 'image' | 'video' }) =>
+    api.post('/creator/media', payload),
+  deleteMedia: (id: string) => api.delete(`/creator/media/${encodeURIComponent(id)}`),
+};
+
+export const payoutApi = {
+  requestPayout: (payload: { amount: number; method: 'BANK' | 'UPI'; destination: string }) =>
+    api.post('/payouts/request', payload),
+  getMyPayouts: () => api.get('/payouts/my-payouts'),
 };
 
 export const adminApi = {

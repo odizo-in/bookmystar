@@ -185,11 +185,24 @@ export const InfluencerPricingSchedule: React.FC = () => {
   const {
     currentInfluencer,
     updateInfluencerAvailability,
+    updateInfluencerRates,
     bookings,
     showToast,
-    setActiveView,
+    navigate,
     setSelectedInfluencerId
   } = useApp();
+
+  if (!currentInfluencer) return null;
+
+  const [ratesDraft, setRatesDraft] = useState(currentInfluencer.rates);
+  const [voiceEnabledDraft, setVoiceEnabledDraft] = useState(currentInfluencer.voiceCallEnabled);
+  const [videoEnabledDraft, setVideoEnabledDraft] = useState(currentInfluencer.videoCallEnabled);
+
+  useEffect(() => {
+    setRatesDraft(currentInfluencer.rates);
+    setVoiceEnabledDraft(currentInfluencer.voiceCallEnabled);
+    setVideoEnabledDraft(currentInfluencer.videoCallEnabled);
+  }, [currentInfluencer.id]);
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const yesterdayStr = useMemo(() => {
@@ -875,10 +888,11 @@ export const InfluencerPricingSchedule: React.FC = () => {
             type="button"
             onClick={() => {
               setSelectedInfluencerId(currentInfluencer.id);
-              setActiveView('influencer-detail');
+              navigate('/influencer/profile');
+              showToast('Viewing your creator profile & media.');
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-bold transition-all cursor-pointer shadow-xs"
-            title="Preview fan discovery view"
+            title="Preview creator profile"
           >
             <Eye className="w-3.5 h-3.5 text-brand-500" />
             <span>Fan Preview</span>
@@ -921,6 +935,74 @@ export const InfluencerPricingSchedule: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* ================= CALL PRICING & MODES ================= */}
+      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900">Call Rates & Session Modes (INR ₹)</h3>
+            <p className="text-xs text-slate-500">Configure your 10, 15, and 30-minute video and voice call pricing.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateInfluencerRates(currentInfluencer.id, ratesDraft, voiceEnabledDraft, videoEnabledDraft)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer self-start sm:self-auto"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Call Rates</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-900 flex items-center gap-1.5"><Video className="w-4 h-4 text-brand-500" /> Video Calls</span>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={videoEnabledDraft} onChange={e => setVideoEnabledDraft(e.target.checked)} />
+                <span>Enabled</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['video10', 'video15', 'video30'] as const).map((k, idx) => (
+                <div key={k}>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">{[10, 15, 30][idx]} min</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={ratesDraft[k]}
+                    onChange={e => setRatesDraft(prev => ({ ...prev, [k]: Number(e.target.value) || 0 }))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-900 flex items-center gap-1.5"><PhoneCall className="w-4 h-4 text-emerald-600" /> Voice Calls</span>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                <input type="checkbox" checked={voiceEnabledDraft} onChange={e => setVoiceEnabledDraft(e.target.checked)} />
+                <span>Enabled</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['voice10', 'voice15', 'voice30'] as const).map((k, idx) => (
+                <div key={k}>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">{[10, 15, 30][idx]} min</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={ratesDraft[k]}
+                    onChange={e => setRatesDraft(prev => ({ ...prev, [k]: Number(e.target.value) || 0 }))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* ================= SECTION 1: WEEKLY WORKING HOURS ================= */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 overflow-hidden transition-all">

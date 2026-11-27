@@ -203,6 +203,9 @@ export type CallType = (typeof CallType)[keyof typeof CallType]
 
 
 export const BookingStatus: {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
   CONFIRMED: 'CONFIRMED',
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',

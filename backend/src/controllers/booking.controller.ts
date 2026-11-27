@@ -68,16 +68,21 @@ export class BookingController {
 
   async checkout(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const fanId = req.user?.profileId || req.body?.fanId;
+      const fanId = req.user?.profileId;
+      if (!fanId || req.user?.role !== 'FAN') {
+        res.status(403).json({ success: false, message: 'Authenticated fan profile required for checkout.' });
+        return;
+      }
 
+      const { amount: _ignoredAmount, fanId: _ignoredFanId, ...safeBody } = req.body;
       const result = await bookingService.createBooking({
+        ...safeBody,
         fanId,
-        ...req.body,
       });
 
       res.status(201).json({
         success: true,
-        message: 'Booking created and confirmed successfully.',
+        message: 'Booking created. Complete payment verification to confirm.',
         data: result,
       });
     } catch (error) {
@@ -97,27 +102,33 @@ export class BookingController {
 
   async getMyBookings(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const creatorParam = (req.query.creatorId as string) || (req.query.influencerId as string);
-      if (creatorParam) {
-        const bookings = await bookingService.getCreatorBookings(creatorParam);
-        res.status(200).json({ success: true, data: bookings });
-        return;
-      }
-
-      const fanParam = req.query.fanId as string;
-      if (fanParam) {
-        const bookings = await bookingService.getFanBookings(fanParam);
-        res.status(200).json({ success: true, data: bookings });
-        return;
-      }
-
       const profileId = req.user?.profileId;
-      if (!profileId) {
+      if (!req.user) {
         res.status(401).json({ success: false, message: 'Unauthorized' });
         return;
       }
 
-      if (req.user?.role === 'FAN') {
+      if (req.user.role === 'ADMIN') {
+        const creatorParam = (req.query.creatorId as string) || (req.query.influencerId as string);
+        if (creatorParam) {
+          const bookings = await bookingService.getCreatorBookings(creatorParam);
+          res.status(200).json({ success: true, data: bookings });
+          return;
+        }
+        const fanParam = req.query.fanId as string;
+        if (fanParam) {
+          const bookings = await bookingService.getFanBookings(fanParam);
+          res.status(200).json({ success: true, data: bookings });
+          return;
+        }
+      }
+
+      if (!profileId) {
+        res.status(403).json({ success: false, message: 'Profile not found for current user.' });
+        return;
+      }
+
+      if (req.user.role === 'FAN') {
         const bookings = await bookingService.getFanBookings(profileId);
         res.status(200).json({ success: true, data: bookings });
       } else {
@@ -132,23 +143,31 @@ export class BookingController {
   async acceptBooking(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const creatorId = req.user?.profileId || req.body?.creatorId;
+      const creatorId = req.user?.profileId;
+      if (!creatorId || req.user?.role !== 'CREATOR') {
+        res.status(403).json({ success: false, message: 'Creator authentication required.' });
+        return;
+      }
       const result = await bookingService.acceptBooking(id, creatorId);
       res.status(200).json(result);
     } catch (error: any) {
-      res.status(400).json({ success: false, message: error.message });
+      next(error);
     }
   }
 
   async rejectBooking(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { id } = req.params;
-      const creatorId = req.user?.profileId || req.body?.creatorId;
+      const creatorId = req.user?.profileId;
+      if (!creatorId || req.user?.role !== 'CREATOR') {
+        res.status(403).json({ success: false, message: 'Creator authentication required.' });
+        return;
+      }
       const reason = req.body?.reason;
       const result = await bookingService.rejectBooking(id, creatorId, reason);
       res.status(200).json(result);
     } catch (error: any) {
-      res.status(400).json({ success: false, message: error.message });
+      next(error);
     }
   }
 
@@ -156,10 +175,14 @@ export class BookingController {
     try {
       const { id } = req.params;
       const { status, reason } = req.body;
-      const result = await bookingService.updateBookingStatus(id, status, reason);
+      const result = await bookingService.updateBookingStatus(id, status, reason, {
+        userId: req.user?.id || '',
+        profileId: req.user?.profileId,
+        role: req.user?.role || '',
+      });
       res.status(200).json(result);
     } catch (error: any) {
-      res.status(400).json({ success: false, message: error.message });
+      next(error);
     }
   }
 }
