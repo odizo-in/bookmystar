@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CallType } from '../../types';
+import { CATEGORY_COVERS } from '../../data/mockData';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -113,8 +114,15 @@ export const InfluencerDetailView: React.FC = () => {
       <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl">
         <div className="h-48 sm:h-64 w-full relative">
           <img
-            src={influencer.coverImage}
+            src={influencer.coverImage || CATEGORY_COVERS[influencer.category] || CATEGORY_COVERS.default}
             alt={influencer.name}
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.fallbackTried) {
+                target.dataset.fallbackTried = 'true';
+                target.src = CATEGORY_COVERS[influencer.category] || CATEGORY_COVERS.default;
+              }
+            }}
             className="w-full h-full object-cover opacity-70"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />

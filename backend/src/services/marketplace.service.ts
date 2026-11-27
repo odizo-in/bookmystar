@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma';
+import { INITIAL_INFLUENCERS } from '../data/mockData';
 
 export class MarketplaceService {
   /**
@@ -71,8 +72,20 @@ export class MarketplaceService {
       prisma.creatorProfile.count({ where }),
     ]);
 
+    const enrichedCreators = creators.map((c: any) => {
+      const cleanHandle = (c.handle || '').replace(/^@/, '').toLowerCase();
+      const match = INITIAL_INFLUENCERS.find(
+        m => m.handle.replace(/^@/, '').toLowerCase() === cleanHandle ||
+             m.name.toLowerCase() === (c.name || '').toLowerCase()
+      );
+      return {
+        ...c,
+        coverImage: c.coverImage || match?.coverImage || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1200&auto=format&fit=crop&q=80',
+      };
+    });
+
     return {
-      creators,
+      creators: enrichedCreators,
       pagination: {
         page,
         limit,

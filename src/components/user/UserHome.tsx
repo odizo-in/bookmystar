@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Category, CallType, InfluencerProfile } from '../../types';
+import { CATEGORY_COVERS } from '../../data/mockData';
 import {
   Search,
   Sparkles,
@@ -293,10 +294,17 @@ export const UserHome: React.FC = () => {
                   className="group relative rounded-3xl bg-white border border-slate-200/90 hover:border-brand-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl shadow-sm flex flex-col overflow-hidden text-slate-800"
                 >
                   {/* Creator Cover Image Header */}
-                  <div className="relative h-32 w-full overflow-hidden bg-slate-100">
+                  <div className="relative h-32 w-full overflow-hidden bg-slate-800">
                     <img
-                      src={inf.coverImage}
+                      src={inf.coverImage || CATEGORY_COVERS[inf.category] || CATEGORY_COVERS.default}
                       alt={inf.name}
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.fallbackTried) {
+                          target.dataset.fallbackTried = 'true';
+                          target.src = CATEGORY_COVERS[inf.category] || CATEGORY_COVERS.default;
+                        }
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
