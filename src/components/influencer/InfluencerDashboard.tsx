@@ -213,7 +213,7 @@ export const InfluencerDashboard: React.FC = () => {
       {upcomingBookings.length > 0 && (
         <div className="p-6 sm:p-7 rounded-3xl bg-white border-2 border-emerald-300/80 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-md ring-4 ring-emerald-500/10 transition-all">
           <div className="flex items-center gap-4">
-            <div className="w-13 h-13 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center shrink-0 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center shrink-0 shadow-2xs">
               <Radio className="w-6 h-6 animate-pulse" />
             </div>
             <div>

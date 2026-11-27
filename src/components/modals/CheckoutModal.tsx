@@ -216,27 +216,30 @@ export const CheckoutModal: React.FC = () => {
 
               {/* 2. Creator Booking Summary Card */}
               <div className="p-4 rounded-2xl bg-[#F7F8FC] border border-[#E7E6F5] flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <img
                     src={influencer.avatar}
                     alt={influencer.name}
-                    className="w-13 h-13 rounded-2xl object-cover ring-2 ring-[#6D3DF5]/20 shadow-xs shrink-0"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-[#6D3DF5]/20 shadow-xs shrink-0 aspect-square"
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h4 className="text-sm font-extrabold text-[#15192B] truncate">{influencer.name}</h4>
                       <CheckCircle2 className="w-4 h-4 text-[#6D3DF5] fill-[#6D3DF5]/15 shrink-0" />
                     </div>
-                    <p className="text-xs text-[#69738C] font-medium">
+                    <p className="text-xs text-[#69738C] font-medium mt-0.5">
                       {influencer.category} · <span className="text-[#6D3DF5] font-semibold">Verified Creator</span>
                     </p>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-[#69738C]">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F5F1FF] text-[#6D3DF5] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F5F1FF] text-[#6D3DF5] font-bold">
                         {callType === 'video' ? <Video className="w-3 h-3" /> : <PhoneCall className="w-3 h-3" />}
                         {duration} mins {callType === 'video' ? 'Video Call' : 'Voice Call'}
                       </span>
                       <span>•</span>
-                      <span className="font-semibold text-[#15192B]">{scheduledDate} at {scheduledTime}</span>
+                      <span className="font-semibold text-[#15192B] flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-[#69738C]" />
+                        {scheduledDate} at {scheduledTime}
+                      </span>
                     </div>
                   </div>
                 </div>

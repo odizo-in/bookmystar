@@ -76,7 +76,7 @@ export class MarketplaceService {
       const cleanHandle = (c.handle || '').replace(/^@/, '').toLowerCase();
       const match = INITIAL_INFLUENCERS.find(
         m => m.handle.replace(/^@/, '').toLowerCase() === cleanHandle ||
-             m.name.toLowerCase() === (c.name || '').toLowerCase()
+          m.name.toLowerCase() === (c.name || '').toLowerCase()
       );
       return {
         ...c,

@@ -185,31 +185,28 @@ export const UserHome: React.FC = () => {
             <div className="flex items-center bg-[#F8F9FC] p-1 rounded-xl border border-slate-200 text-xs shrink-0 h-10">
               <button
                 onClick={() => setCallTypeFilter('all')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${
-                  callTypeFilter === 'all'
-                    ? 'bg-white text-[#0B132B] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
+                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${callTypeFilter === 'all'
+                  ? 'bg-white text-[#0B132B] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
+                  }`}
               >
                 All Calls
               </button>
               <button
                 onClick={() => setCallTypeFilter('video')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${
-                  callTypeFilter === 'video'
-                    ? 'bg-purple-50 text-purple-700 shadow-xs border border-purple-200'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${callTypeFilter === 'video'
+                  ? 'bg-purple-50 text-purple-700 shadow-xs border border-purple-200'
+                  : 'text-slate-500 hover:text-slate-900'
+                  }`}
               >
                 <Video className="w-3.5 h-3.5 text-purple-600" /> Video
               </button>
               <button
                 onClick={() => setCallTypeFilter('voice')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${
-                  callTypeFilter === 'voice'
-                    ? 'bg-emerald-50 text-emerald-700 shadow-xs border border-emerald-200'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition-all cursor-pointer h-full ${callTypeFilter === 'voice'
+                  ? 'bg-emerald-50 text-emerald-700 shadow-xs border border-emerald-200'
+                  : 'text-slate-500 hover:text-slate-900'
+                  }`}
               >
                 <PhoneCall className="w-3.5 h-3.5 text-emerald-600" /> Voice
               </button>
@@ -251,8 +248,8 @@ export const UserHome: React.FC = () => {
               key={cat}
               onClick={() => setSelectedCategory(cat)}
               className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${selectedCategory === cat
-                  ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25 ring-1 ring-brand-400/30'
-                  : 'bg-white text-slate-600 hover:text-[#0B132B] hover:bg-slate-50 border border-slate-200/90 shadow-2xs'
+                ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25 ring-1 ring-brand-400/30'
+                : 'bg-white text-slate-600 hover:text-[#0B132B] hover:bg-slate-50 border border-slate-200/90 shadow-2xs'
                 }`}
             >
               {cat}
@@ -539,8 +536,8 @@ export const UserHome: React.FC = () => {
                       type="button"
                       onClick={() => setModalCallType('video')}
                       className={`flex items-center justify-center gap-2 p-3 rounded-2xl border font-bold transition-all cursor-pointer ${modalCallType === 'video'
-                          ? 'bg-purple-50/70 border-2 border-purple-500 text-purple-800 shadow-xs ring-1 ring-purple-500/20'
-                          : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        ? 'bg-purple-50/70 border-2 border-purple-500 text-purple-800 shadow-xs ring-1 ring-purple-500/20'
+                        : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
                     >
                       <Video className="w-4 h-4 text-purple-600" />
@@ -552,8 +549,8 @@ export const UserHome: React.FC = () => {
                       type="button"
                       onClick={() => setModalCallType('voice')}
                       className={`flex items-center justify-center gap-2 p-3 rounded-2xl border font-bold transition-all cursor-pointer ${modalCallType === 'voice'
-                          ? 'bg-emerald-50/70 border-2 border-emerald-500 text-emerald-800 shadow-xs ring-1 ring-emerald-500/20'
-                          : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        ? 'bg-emerald-50/70 border-2 border-emerald-500 text-emerald-800 shadow-xs ring-1 ring-emerald-500/20'
+                        : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
                     >
                       <PhoneCall className="w-4 h-4 text-emerald-600" />
@@ -578,8 +575,8 @@ export const UserHome: React.FC = () => {
                         type="button"
                         onClick={() => setModalDuration(dur)}
                         className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${isSelected
-                            ? 'border-2 border-brand-500 bg-brand-50/50 shadow-xs ring-1 ring-brand-500/20'
-                            : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                          ? 'border-2 border-brand-500 bg-brand-50/50 shadow-xs ring-1 ring-brand-500/20'
+                          : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                           }`}
                       >
                         <div className={`text-xs font-bold ${isSelected ? 'text-brand-900' : 'text-slate-800'}`}>
