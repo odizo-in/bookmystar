@@ -1105,16 +1105,9 @@ export const CoreCreatorDetails: React.FC = () => {
 
             {/* Row 3: Date of Birth | Gender */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-slate-800">
-                  Date of Birth <span className="text-rose-500">*</span>
-                </label>
-                {dob && (
-                  <span className="text-[10px] text-slate-500">
-                    Age: {calculatedAge} years {calculatedAge < 18 ? '(Must be 18+)' : '(Eligible)'}
-                  </span>
-                )}
-              </div>
+              <label className="block text-xs font-bold text-slate-800">
+                Date of Birth <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="date"
                 value={dob}

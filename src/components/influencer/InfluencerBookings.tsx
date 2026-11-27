@@ -418,7 +418,7 @@ export const InfluencerBookings: React.FC = () => {
                             className="flex items-center gap-2 py-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md transition-all transform hover:scale-105 cursor-pointer"
                           >
                             <Radio className="w-3.5 h-3.5 animate-pulse" />
-                            <span>Start Host Call</span>
+                            <span>Accept</span>
                           </button>
                         </>
                       )}
