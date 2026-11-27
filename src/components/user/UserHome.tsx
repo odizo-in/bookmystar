@@ -323,13 +323,13 @@ export const UserHome: React.FC = () => {
 
                     {/* Avatar & Creator Name & Username */}
                     <div>
-                      <div className="flex items-start gap-3.5 -mt-10 relative z-10">
+                      <div className="flex items-start gap-3.5 -mt-8 relative z-10">
                         <img
                           src={inf.avatar}
                           alt={inf.name}
                           className="w-16 h-16 rounded-2xl object-cover ring-4 ring-white shadow-md bg-white shrink-0"
                         />
-                        <div className="pt-4 flex-1 min-w-0">
+                        <div className="pt-9 flex-1 min-w-0">
                           <div className="flex items-center gap-1.5">
                             <h3 className="text-sm font-extrabold text-[#0B132B] truncate">{inf.name}</h3>
                             {inf.isVerified && (
@@ -338,7 +338,7 @@ export const UserHome: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-brand-600 font-bold truncate">{inf.handle}</p>
+                          <p className="text-xs text-brand-600 font-bold truncate mt-0.5">{inf.handle}</p>
                         </div>
                       </div>
 
