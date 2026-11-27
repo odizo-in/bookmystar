@@ -12,10 +12,9 @@ import {
   CreditCard,
   Smartphone,
   Building2,
-  AlertCircle,
-  FileText,
   QrCode,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { Booking } from '../../types';
 
@@ -66,8 +65,8 @@ export const CheckoutModal: React.FC = () => {
   const handlePayNow = async () => {
     setIsProcessing(true);
     try {
-      // Simulate server-side payment verification delay
-      await new Promise(r => setTimeout(r, 1400));
+      // Simulate payment gateway handshake delay
+      await new Promise(r => setTimeout(r, 1200));
 
       const newBooking = await createBooking({
         influencerId: influencer.id,
@@ -89,79 +88,96 @@ export const CheckoutModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-transparent animate-fadeIn">
-      {/* Transparent backdrop to catch clicks outside */}
+      {/* Click outside to close (transparent backdrop - no dark overlay) */}
       <div
-        className="fixed inset-0 bg-transparent"
+        className="fixed inset-0 bg-transparent cursor-pointer"
         onClick={() => !isProcessing && closeCheckout()}
       />
-      <div className="relative z-10 w-full max-w-xl rounded-2xl bg-[#121927] border border-slate-700/80 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-brand-500/10 border border-brand-500/30 flex items-center justify-center">
-              <Lock className="w-4 h-4 text-brand-400" />
+      {/* Main Modal Card */}
+      <div className="relative z-10 w-full max-w-xl rounded-3xl bg-white border border-[#E7E6F5] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+
+        {/* Top Header */}
+        <div className="relative px-6 py-5 border-b border-[#E7E6F5] bg-gradient-to-r from-white via-[#FAF9FF] to-white flex items-center justify-between overflow-hidden">
+          {/* Subtle Ambient Background Gradients */}
+          <div className="absolute -top-12 -right-12 w-36 h-36 bg-[#6D3DF5]/5 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute -bottom-8 -left-8 w-28 h-28 bg-[#FF8A35]/5 rounded-full blur-xl pointer-events-none" />
+
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6D3DF5] to-[#8C62FF] text-white flex items-center justify-center shadow-md shadow-[#6D3DF5]/20">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base sm:text-lg font-black text-[#15192B] tracking-tight">
                 {confirmedBooking ? 'Booking Confirmed!' : 'Secure 1-on-1 Call Checkout'}
               </h3>
-              <p className="text-xs text-slate-400">256-Bit Encrypted Payment Processing</p>
+              <p className="text-xs text-[#69738C] font-medium flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#6D3DF5]" />
+                <span>Your payment is 100% secure and encrypted</span>
+              </p>
             </div>
           </div>
 
           <button
             onClick={closeCheckout}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="relative z-10 w-8 h-8 rounded-xl bg-[#F7F8FC] hover:bg-[#E7E6F5] text-[#69738C] hover:text-[#15192B] flex items-center justify-center transition-colors cursor-pointer"
+            title="Close Checkout"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6">
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-[#15192B] bg-white">
 
           {confirmedBooking ? (
             /* Success State */
-            <div className="text-center py-4 space-y-5">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto animate-bounce">
+            <div className="text-center py-4 space-y-5 animate-fadeIn">
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/25 animate-bounce">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
 
               <div>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-500/30">
-                  Payment Successful • Ref: {confirmedBooking.bookingRef}
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Payment Successful • Ref: {confirmedBooking.bookingRef}</span>
                 </span>
-                <h2 className="mt-3 text-2xl font-black text-white">You're Booked with {influencer.name}!</h2>
-                <p className="text-xs text-slate-400 max-w-md mx-auto mt-1">
-                  Your 1-on-1 {confirmedBooking.callType} call session has been reserved and verified on the server.
+                <h2 className="mt-3 text-2xl font-black text-[#15192B]">
+                  You're Booked with {influencer.name}!
+                </h2>
+                <p className="text-xs text-[#69738C] max-w-md mx-auto mt-1 leading-relaxed">
+                  Your 1-on-1 {confirmedBooking.callType} call session has been verified and confirmed on the server.
                 </p>
               </div>
 
               {/* Booking Summary Box */}
-              <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-left space-y-3">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="p-4 rounded-2xl bg-[#F7F8FC] border border-[#E7E6F5] text-left space-y-3">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E7E6F5]">
                   <div className="flex items-center gap-3">
-                    <img src={influencer.avatar} alt={influencer.name} className="w-10 h-10 rounded-xl object-cover ring-1 ring-brand-500/30" />
+                    <img
+                      src={influencer.avatar}
+                      alt={influencer.name}
+                      className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[#6D3DF5]/20"
+                    />
                     <div>
-                      <h4 className="text-sm font-bold text-white">{influencer.name}</h4>
-                      <p className="text-xs text-brand-400">{influencer.category}</p>
+                      <h4 className="text-sm font-extrabold text-[#15192B]">{influencer.name}</h4>
+                      <p className="text-xs font-semibold text-[#6D3DF5]">{influencer.category} · Verified Creator</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs font-bold text-emerald-400">₹{confirmedBooking.amount} Paid</div>
-                    <div className="text-[10px] text-slate-400 uppercase">{confirmedBooking.paymentMethod}</div>
+                    <div className="text-sm font-black text-emerald-600">₹{confirmedBooking.amount} Paid</div>
+                    <div className="text-[10px] text-[#69738C] uppercase font-bold">{confirmedBooking.paymentMethod}</div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="flex items-center gap-2 text-slate-300">
-                    <Calendar className="w-4 h-4 text-slate-400" />
-                    <span>{confirmedBooking.scheduledDate}</span>
+                  <div className="flex items-center gap-2 text-[#69738C] font-medium">
+                    <Calendar className="w-4 h-4 text-[#6D3DF5]" />
+                    <span className="text-[#15192B] font-semibold">{confirmedBooking.scheduledDate}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-slate-300">
-                    <Clock className="w-4 h-4 text-slate-400" />
-                    <span>{confirmedBooking.scheduledTime} ({confirmedBooking.durationMinutes} min)</span>
+                  <div className="flex items-center gap-2 text-[#69738C] font-medium">
+                    <Clock className="w-4 h-4 text-[#FF8A35]" />
+                    <span className="text-[#15192B] font-semibold">{confirmedBooking.scheduledTime} ({confirmedBooking.durationMinutes} min)</span>
                   </div>
                 </div>
               </div>
@@ -173,14 +189,14 @@ export const CheckoutModal: React.FC = () => {
                     closeCheckout();
                     startCall(confirmedBooking, false);
                   }}
-                  className="w-full flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white font-bold text-sm shadow-glow transition-all"
+                  className="w-full flex-1 flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#6D3DF5] to-[#8257FF] hover:from-[#5B2BE6] hover:to-[#7143F5] text-white font-extrabold text-sm shadow-lg shadow-[#6D3DF5]/25 transition-all transform hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                 >
                   <Video className="w-4 h-4" />
-                  Launch Call Room Preview
+                  <span>Launch Call Room Preview</span>
                 </button>
                 <button
                   onClick={closeCheckout}
-                  className="w-full sm:w-auto py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-colors"
+                  className="w-full sm:w-auto py-3.5 px-6 rounded-2xl bg-[#F7F8FC] hover:bg-[#E7E6F5] text-[#15192B] font-bold text-xs transition-colors cursor-pointer border border-[#E7E6F5]"
                 >
                   Done
                 </button>
@@ -189,105 +205,123 @@ export const CheckoutModal: React.FC = () => {
           ) : (
             /* Checkout Order Flow */
             <>
-              {/* Slot Locked Banner */}
-              <div className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>
-                  <strong className="font-semibold text-amber-200">Time Slot Reserved:</strong> This slot is locked for 10 minutes to prevent double-booking.
-                </span>
+              {/* 1. Slot Reservation Banner */}
+              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#FFF2E8] border border-[#FFE2CC] text-xs">
+                <Clock className="w-5 h-5 text-[#FF8A35] shrink-0" />
+                <div className="leading-snug">
+                  <span className="font-extrabold text-[#D96509]">Time Slot Reserved: </span>
+                  <span className="text-[#843800] font-medium">This slot is locked for 10 minutes to prevent double-booking.</span>
+                </div>
               </div>
 
-              {/* Order Item Summary */}
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <img src={influencer.avatar} alt={influencer.name} className="w-12 h-12 rounded-xl object-cover ring-1 ring-brand-500/30" />
-                  <div>
-                    <h4 className="text-sm font-bold text-white">{influencer.name}</h4>
-                    <p className="text-xs text-brand-400">{influencer.category} • Verified Creator</p>
-                    <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-300">
-                      <span className="flex items-center gap-1 font-medium">
-                        {callType === 'video' ? <Video className="w-3 h-3 text-purple-400" /> : <PhoneCall className="w-3 h-3 text-emerald-400" />}
+              {/* 2. Creator Booking Summary Card */}
+              <div className="p-4 rounded-2xl bg-[#F7F8FC] border border-[#E7E6F5] flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <img
+                    src={influencer.avatar}
+                    alt={influencer.name}
+                    className="w-13 h-13 rounded-2xl object-cover ring-2 ring-[#6D3DF5]/20 shadow-xs shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-sm font-extrabold text-[#15192B] truncate">{influencer.name}</h4>
+                      <CheckCircle2 className="w-4 h-4 text-[#6D3DF5] fill-[#6D3DF5]/15 shrink-0" />
+                    </div>
+                    <p className="text-xs text-[#69738C] font-medium">
+                      {influencer.category} · <span className="text-[#6D3DF5] font-semibold">Verified Creator</span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-[#69738C]">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F5F1FF] text-[#6D3DF5] font-bold">
+                        {callType === 'video' ? <Video className="w-3 h-3" /> : <PhoneCall className="w-3 h-3" />}
                         {duration} mins {callType === 'video' ? 'Video Call' : 'Voice Call'}
                       </span>
                       <span>•</span>
-                      <span>{scheduledDate} at {scheduledTime}</span>
+                      <span className="font-semibold text-[#15192B]">{scheduledDate} at {scheduledTime}</span>
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-sm font-black text-white">₹{basePrice}</div>
-                  <div className="text-[10px] text-slate-400">Creator Base Fee</div>
+
+                <div className="text-right shrink-0">
+                  <div className="text-base font-black text-[#15192B]">₹{basePrice}</div>
+                  <div className="text-[10px] font-semibold text-[#69738C]">Creator Base Fee</div>
                 </div>
               </div>
 
-              {/* Payment Methods Tabs */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-2">
-                  Select Indian Rupee (₹) Payment Method
+              {/* 3. Payment Methods Tabs */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-extrabold text-[#15192B]">
+                  Select Payment Method (INR ₹)
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('upi')}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition-all ${selectedMethod === 'upi'
-                      ? 'bg-brand-900/40 border-brand-500 text-brand-300 shadow-glow'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
-                      }`}
+                    className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+                      selectedMethod === 'upi'
+                        ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
+                        : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
+                    }`}
                   >
-                    <Smartphone className="w-5 h-5 mb-1 text-emerald-400" />
+                    <Smartphone className="w-5 h-5 mb-1 text-[#6D3DF5]" />
                     <span>UPI / QR</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('card')}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition-all ${selectedMethod === 'card'
-                      ? 'bg-brand-900/40 border-brand-500 text-brand-300 shadow-glow'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
-                      }`}
+                    className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+                      selectedMethod === 'card'
+                        ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
+                        : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
+                    }`}
                   >
-                    <CreditCard className="w-5 h-5 mb-1 text-blue-400" />
-                    <span>Cards (Debit/Credit)</span>
+                    <CreditCard className="w-5 h-5 mb-1 text-[#6D3DF5]" />
+                    <span>Card (Debit/Credit)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('netbanking')}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition-all ${selectedMethod === 'netbanking'
-                      ? 'bg-brand-900/40 border-brand-500 text-brand-300 shadow-glow'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
-                      }`}
+                    className={`flex flex-col items-center justify-center p-3 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+                      selectedMethod === 'netbanking'
+                        ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
+                        : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
+                    }`}
                   >
-                    <Building2 className="w-5 h-5 mb-1 text-amber-400" />
+                    <Building2 className="w-5 h-5 mb-1 text-[#6D3DF5]" />
                     <span>Net Banking</span>
                   </button>
                 </div>
 
-                {/* Method Details */}
-                <div className="mt-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+                {/* Method Details Box */}
+                <div className="p-4 rounded-2xl bg-[#F7F8FC] border border-[#E7E6F5]">
                   {selectedMethod === 'upi' && (
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-20 h-20 bg-white rounded-lg p-1.5 flex items-center justify-center shadow-md">
-                          <QrCode className="w-full h-full text-slate-900" />
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-20 h-20 bg-white rounded-2xl p-1.5 flex items-center justify-center shadow-sm border border-[#E7E6F5] shrink-0">
+                          <QrCode className="w-full h-full text-[#15192B]" />
                         </div>
                         <div className="flex-1 text-xs">
-                          <div className="font-semibold text-slate-200">Scan QR Code with any UPI App</div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">Google Pay, PhonePe, Paytm, CRED, BHIM</div>
-                          <div className="mt-2 text-[10px] text-brand-300 font-mono bg-brand-950/60 px-2 py-1 rounded inline-block border border-brand-500/20">
+                          <div className="font-extrabold text-[#15192B]">Scan QR Code with any UPI App</div>
+                          <div className="text-[11px] text-[#69738C] mt-0.5 font-medium">
+                            Google Pay, PhonePe, Paytm, CRED, BHIM
+                          </div>
+                          <div className="mt-2 text-[10px] text-[#6D3DF5] font-mono font-bold bg-[#F5F1FF] px-2.5 py-1 rounded-lg inline-block border border-[#6D3DF5]/20">
                             VPA: bookmystar.pay@icici
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-800/80">
-                        <span className="text-[11px] text-slate-400 block mb-1">Or enter your UPI ID</span>
+                      <div className="pt-3 border-t border-[#E7E6F5]">
+                        <label className="text-[11px] font-bold text-[#69738C] block mb-1">
+                          Or enter your UPI ID
+                        </label>
                         <input
                           type="text"
                           value={upiId}
                           onChange={e => setUpiId(e.target.value)}
                           placeholder="yourname@okaxis / yourname@upi"
-                          className="w-full px-3 py-2 text-xs rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
+                          className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E6F5] text-[#15192B] placeholder-[#69738C]/50 focus:outline-none focus:border-[#6D3DF5] focus:ring-2 focus:ring-[#6D3DF5]/10 font-medium"
                         />
                       </div>
                     </div>
@@ -296,32 +330,32 @@ export const CheckoutModal: React.FC = () => {
                   {selectedMethod === 'card' && (
                     <div className="space-y-3 text-xs">
                       <div>
-                        <label className="text-[11px] text-slate-400 block mb-1">Card Number</label>
+                        <label className="text-[11px] font-bold text-[#69738C] block mb-1">Card Number</label>
                         <input
                           type="text"
                           value={cardNumber}
                           onChange={e => setCardNumber(e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono"
+                          className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E6F5] text-[#15192B] font-mono focus:outline-none focus:border-[#6D3DF5] focus:ring-2 focus:ring-[#6D3DF5]/10 font-medium"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[11px] text-slate-400 block mb-1">Expiry</label>
+                          <label className="text-[11px] font-bold text-[#69738C] block mb-1">Expiry (MM/YY)</label>
                           <input
                             type="text"
                             value={cardExpiry}
                             onChange={e => setCardExpiry(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono"
+                            className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E6F5] text-[#15192B] font-mono focus:outline-none focus:border-[#6D3DF5] focus:ring-2 focus:ring-[#6D3DF5]/10 font-medium"
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] text-slate-400 block mb-1">CVV</label>
+                          <label className="text-[11px] font-bold text-[#69738C] block mb-1">CVV</label>
                           <input
                             type="password"
                             value={cardCvv}
                             onChange={e => setCardCvv(e.target.value)}
                             maxLength={4}
-                            className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono"
+                            className="w-full px-3.5 py-2 text-xs rounded-xl bg-white border border-[#E7E6F5] text-[#15192B] font-mono focus:outline-none focus:border-[#6D3DF5] focus:ring-2 focus:ring-[#6D3DF5]/10 font-medium"
                           />
                         </div>
                       </div>
@@ -330,57 +364,58 @@ export const CheckoutModal: React.FC = () => {
 
                   {selectedMethod === 'netbanking' && (
                     <div className="space-y-2 text-xs">
-                      <label className="text-[11px] text-slate-400 block">Select Your Bank</label>
+                      <label className="text-[11px] font-bold text-[#69738C] block">Select Your Bank</label>
                       <select
                         value={selectedBank}
                         onChange={e => setSelectedBank(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white focus:outline-none"
+                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-[#E7E6F5] text-[#15192B] font-semibold focus:outline-none focus:border-[#6D3DF5] focus:ring-2 focus:ring-[#6D3DF5]/10"
                       >
                         <option>HDFC Bank</option>
                         <option>ICICI Bank</option>
                         <option>State Bank of India (SBI)</option>
                         <option>Axis Bank</option>
                         <option>Kotak Mahindra Bank</option>
+                        <option>Punjab National Bank</option>
                       </select>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Price Breakdown Calculation */}
-              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-400">
+              {/* 4. Price Breakdown Calculation */}
+              <div className="p-4 rounded-2xl bg-[#F7F8FC] border border-[#E7E6F5] space-y-2 text-xs">
+                <div className="flex justify-between text-[#69738C] font-medium">
                   <span>Call Booking Base Price</span>
-                  <span className="text-slate-200">₹{basePrice}</span>
+                  <span className="text-[#15192B] font-bold">₹{basePrice}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-[#69738C] font-medium">
                   <span>Platform Convenience Fee (5%)</span>
-                  <span className="text-slate-200">₹{platformFee}</span>
+                  <span className="text-[#15192B] font-bold">₹{platformFee}</span>
                 </div>
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-[#69738C] font-medium">
                   <span>Goods & Services Tax (18% GST)</span>
-                  <span className="text-slate-200">₹{gstAmount}</span>
+                  <span className="text-[#15192B] font-bold">₹{gstAmount}</span>
                 </div>
-                <div className="pt-2 border-t border-slate-800 flex justify-between text-sm font-bold text-white">
-                  <span>Total Amount Payable</span>
-                  <span className="text-emerald-400 font-extrabold text-base">₹{totalPrice}</span>
+                <div className="pt-2.5 border-t border-[#E7E6F5] flex justify-between items-center text-sm">
+                  <span className="font-extrabold text-[#15192B]">Total Amount Payable</span>
+                  <span className="text-[#6D3DF5] font-black text-lg">₹{totalPrice}</span>
                 </div>
               </div>
 
-              {/* Cancellation Policy Note */}
-              <div className="text-[11px] text-slate-400 flex items-start gap-1.5 leading-relaxed">
-                <ShieldCheck className="w-4 h-4 text-brand-400 shrink-0 mt-0.5" />
+              {/* 5. 100% Protection Policy Note */}
+              <div className="text-[11px] text-[#69738C] flex items-start gap-2 leading-relaxed bg-[#FAF9FF] p-3 rounded-xl border border-[#E7E6F5]">
+                <ShieldCheck className="w-4 h-4 text-[#6D3DF5] shrink-0 mt-0.5" />
                 <span>
-                  <strong>100% Protection Policy:</strong> Free cancellation up to 4 hours before the session. If the creator fails to attend or technical issues interrupt the call, a full refund is immediately credited.
+                  <strong className="font-bold text-[#15192B]">100% Protection Policy:</strong> Free cancellation up to 4 hours before the session. If the creator fails to attend or technical issues interrupt the call, a full refund is immediately credited.
                 </span>
               </div>
 
-              {/* Submit Payment CTA */}
+              {/* 6. Submit Payment CTA */}
               <button
                 type="button"
                 onClick={handlePayNow}
                 disabled={isProcessing}
-                className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white font-bold text-sm shadow-glow flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-[#6D3DF5] to-[#8257FF] hover:from-[#5B2BE6] hover:to-[#7143F5] text-white font-black text-sm shadow-lg shadow-[#6D3DF5]/25 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 active:scale-[0.99]"
               >
                 {isProcessing ? (
                   <>

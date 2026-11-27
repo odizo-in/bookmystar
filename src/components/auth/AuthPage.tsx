@@ -28,7 +28,9 @@ const CATEGORIES: Category[] = [
   'Tech & Coding',
   'Fashion & Beauty',
   'Fitness & Health',
+  'Education & Career',
   'Comedy & Entertainment',
+  'Lifestyle & Travel',
   'Other'
 ];
 
@@ -575,19 +577,37 @@ export const AuthPage: React.FC = () => {
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-slate-700 font-bold mb-1">Primary Category</label>
-                          <select
-                            value={infCategory}
-                            onChange={e => {
-                              const val = e.target.value as Category;
-                              setInfCategory(val);
-                              if (val !== 'Other') setInfCustomCategory('');
-                            }}
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none"
-                          >
-                            {CATEGORIES.map(c => (
-                              <option key={c} value={c}>{c}</option>
-                            ))}
-                          </select>
+                          <div className="space-y-1.5">
+                            <select
+                              value={infCategory}
+                              onChange={e => {
+                                const val = e.target.value as Category;
+                                setInfCategory(val);
+                                if (val !== 'Other') setInfCustomCategory('');
+                              }}
+                              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500 text-xs font-semibold"
+                            >
+                              {CATEGORIES.map(c => (
+                                <option key={c} value={c}>
+                                  {c === 'Other' ? 'Other (Type Custom Category)' : c}
+                                </option>
+                              ))}
+                            </select>
+
+                            {infCategory === 'Other' && (
+                              <div className="animate-fadeIn">
+                                <input
+                                  type="text"
+                                  value={infCustomCategory}
+                                  onChange={e => setInfCustomCategory(e.target.value)}
+                                  placeholder="Type custom category..."
+                                  className="w-full px-3 py-2 rounded-xl bg-white border-2 border-brand-500 text-slate-900 text-xs font-medium placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 shadow-xs"
+                                  required
+                                  autoFocus
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
 
                         <div>
@@ -597,26 +617,11 @@ export const AuthPage: React.FC = () => {
                             value={infPhone}
                             onChange={e => setInfPhone(e.target.value)}
                             placeholder="+91..."
-                            className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none"
+                            className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none text-xs"
                             required
                           />
                         </div>
                       </div>
-
-                      {infCategory === 'Other' && (
-                        <div className="animate-fadeIn">
-                          <label className="block text-slate-700 font-bold mb-1">Specify Other Category</label>
-                          <input
-                            type="text"
-                            value={infCustomCategory}
-                            onChange={e => setInfCustomCategory(e.target.value)}
-                            placeholder="e.g. Photography, Cooking, Astrologer, Art..."
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-brand-500 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                            required
-                            autoFocus
-                          />
-                        </div>
-                      )}
 
                       <div>
                         <label className="block text-slate-700 font-bold mb-1">Email Address</label>
