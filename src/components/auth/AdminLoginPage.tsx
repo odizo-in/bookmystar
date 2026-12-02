@@ -19,13 +19,19 @@ export const AdminLoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-
-    const res = loginAdmin(email, password);
-    if (!res.success) {
-      setErrorMessage(res.message || 'Authentication failed: Invalid administrator credentials.');
+    setIsSubmitting(true);
+    try {
+      const res = await loginAdmin(email, password);
+      if (!res.success) {
+        setErrorMessage(res.message || 'Authentication failed: Invalid administrator credentials.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

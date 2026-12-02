@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { adminApi } from '../../services/api';
 import {
   ShieldCheck,
   Lock,
@@ -33,64 +34,58 @@ export const AdminAuditRoles: React.FC = () => {
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffPassword, setNewStaffPassword] = useState('');
   const [newStaffRole, setNewStaffRole] = useState<AdminRoleType>('Support Lead');
 
-  const [staffList, setStaffList] = useState<StaffUser[]>([
-    {
-      id: 'adm_1',
-      name: 'Priyanshu Sen',
-      email: 'priyanshu@bookmystar.in',
-      role: 'Super Admin',
-      permissions: ['User Suspend/Activate', 'Creator KYC Approval', 'Dispute Resolution', 'Financial Ledger Export', 'Full Root Access'],
-      status: 'active'
-    },
-    {
-      id: 'adm_2',
-      name: 'Aditi Sharma',
-      email: 'aditi.safety@bookmystar.in',
-      role: 'Support Lead',
-      permissions: ['Grievance Ticket Response', 'Call Reschedule Handling', 'Escrow Refund Authorization'],
-      status: 'active'
-    },
-    {
-      id: 'adm_3',
-      name: 'Vikram Patel',
-      email: 'vikram.mod@bookmystar.in',
-      role: 'Content Moderator',
-      permissions: ['Media Gallery Moderation', 'Review Disputes', 'Creator Profile Inspection'],
-      status: 'active'
-    },
-    {
-      id: 'adm_4',
-      name: 'Neha Kapoor',
-      email: 'neha.finance@bookmystar.in',
-      role: 'Finance Officer',
-      permissions: ['Payout Approval', 'Bank UTR Generation', 'Tax Invoice Audits', 'Commission Rate Config View'],
-      status: 'active'
-    }
-  ]);
+  const [staffList, setStaffList] = useState<StaffUser[]>([]);
 
-  const handleAddStaff = (e: React.FormEvent) => {
+  useEffect(() => {
+    adminApi.getStaff()
+      .then((res: any) => {
+        if (Array.isArray(res)) {
+          setStaffList(res.map((s: any) => ({
+            id: s.id,
+            name: s.email.split('@')[0],
+            email: s.email,
+            role: 'Super Admin',
+            permissions: ['Full Root Access'],
+            status: (s.status || 'ACTIVE').toLowerCase() === 'active' ? 'active' : 'suspended',
+          })));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStaffName.trim() || !newStaffEmail.trim()) {
-      showToast('Please provide valid name and email.');
+    if (!newStaffName.trim() || !newStaffEmail.trim() || newStaffPassword.length < 6) {
+      showToast('Please provide valid name, email, and a password (min 6 chars).');
       return;
     }
 
-    const newStaff: StaffUser = {
-      id: `adm_${Date.now()}`,
-      name: newStaffName.trim(),
-      email: newStaffEmail.trim(),
-      role: newStaffRole,
-      permissions: newStaffRole === 'Super Admin' ? ['Full Root Access'] : ['Standard Support Operations'],
-      status: 'active'
-    };
+    try {
+      const created: any = await adminApi.createStaff({
+        email: newStaffEmail.trim(),
+        password: newStaffPassword,
+      });
+      const newStaff: StaffUser = {
+        id: created?.id || `adm_${Date.now()}`,
+        name: newStaffName.trim(),
+        email: newStaffEmail.trim(),
+        role: newStaffRole,
+        permissions: newStaffRole === 'Super Admin' ? ['Full Root Access'] : ['Standard Support Operations'],
+        status: 'active'
+      };
 
-    setStaffList([...staffList, newStaff]);
-    setNewStaffName('');
-    setNewStaffEmail('');
-    setShowAddStaffModal(false);
-    showToast(`Staff account for ${newStaff.name} provisioned with ${newStaffRole} credentials.`);
+      setStaffList(prev => [newStaff, ...prev]);
+      setNewStaffName('');
+      setNewStaffEmail('');
+      setNewStaffPassword('');
+      setShowAddStaffModal(false);
+      showToast(`Staff account for ${newStaff.name} provisioned with ${newStaffRole} credentials.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to provision staff account.');
+    }
   };
 
   return (
@@ -270,6 +265,19 @@ export const AdminAuditRoles: React.FC = () => {
                   value={newStaffEmail}
                   onChange={e => setNewStaffEmail(e.target.value)}
                   placeholder="operator@bookmystar.in"
+                  className="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Initial Password</label>
+                <input
+                  type="password"
+                  value={newStaffPassword}
+                  onChange={e => setNewStaffPassword(e.target.value)}
+                  placeholder="Min. 6 characters"
+                  minLength={6}
                   className="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
                   required
                 />

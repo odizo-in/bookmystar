@@ -261,7 +261,10 @@ export const InfluencerDashboardLayout: React.FC = () => {
                       <span className="text-[10px] text-brand-600 font-semibold">{unreadNotifs.length} new</span>
                     </div>
                     <div className="mt-2 space-y-2 max-h-64 overflow-y-auto">
-                      {notifications.slice(0, 4).map(n => (
+                      {notifications
+                        .filter(n => n.targetAudience === 'all' || n.targetAudience === 'influencers')
+                        .slice(0, 4)
+                        .map(n => (
                         <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
                           <div className="font-semibold text-slate-900">{n.title}</div>
                           <p className="text-[11px] text-slate-600 mt-0.5">{n.message}</p>

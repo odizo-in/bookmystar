@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { GrievanceTicket } from '../../types';
+import { grievanceApi } from '../../services/api';
 import {
   LifeBuoy,
   PlusCircle,
@@ -34,6 +35,12 @@ export const UserGrievances: React.FC = () => {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [replyText, setReplyText] = useState('');
+
+  if (!currentUser) return null;
+
+  useEffect(() => {
+    grievanceApi.getMyTickets().catch(() => {});
+  }, [currentUser.id]);
 
   // User's tickets
   const userTickets = grievances.filter(g => g.submitterId === currentUser.id);

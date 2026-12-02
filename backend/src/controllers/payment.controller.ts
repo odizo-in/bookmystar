@@ -3,6 +3,7 @@ import { razorpayService } from '../integrations/payments/razorpay';
 import { prisma } from '../config/prisma';
 import { ENV } from '../config/env';
 import { getMongoDb, ObjectId } from '../config/mongoDirect';
+import { emailService } from '../integrations/notifications/email';
 
 export class PaymentController {
   async verifyPayment(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -74,6 +75,26 @@ export class PaymentController {
           },
           { upsert: true }
         );
+
+        // Non-blocking confirmation email
+        try {
+          const [fanProfile, creatorProfile] = await Promise.all([
+            mongoDb.collection('FanProfile').findOne({ _id: new ObjectId(bookingDoc.fanId) }),
+            mongoDb.collection('CreatorProfile').findOne({ _id: new ObjectId(bookingDoc.creatorId) }),
+          ]);
+          const fanUser = fanProfile?.userId
+            ? await mongoDb.collection('User').findOne({ _id: new ObjectId(fanProfile.userId) })
+            : null;
+          if (fanUser?.email) {
+            emailService.sendBookingConfirmation(
+              fanUser.email,
+              bookingDoc.bookingRef,
+              creatorProfile?.name || 'Creator',
+              bookingDoc.scheduledDate,
+              bookingDoc.scheduledTime
+            ).catch(() => {});
+          }
+        } catch {}
       }
 
       res.status(200).json({

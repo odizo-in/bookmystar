@@ -9,6 +9,7 @@ import callRoutes from './call.routes';
 import grievanceRoutes from './grievance.routes';
 import adminRoutes from './admin.routes';
 import reviewRoutes from './review.routes';
+import notificationRoutes from './notification.routes';
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.use('/payouts', payoutRoutes);
 router.use('/calls', callRoutes);
 router.use('/grievances', grievanceRoutes);
 router.use('/reviews', reviewRoutes);
+router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
 
 // Health check endpoint

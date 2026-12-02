@@ -28,7 +28,7 @@ import {
   INITIAL_NOTIFICATIONS,
   CATEGORY_COVERS
 } from '../data/mockData';
-import { authApi, marketplaceApi, bookingApi, adminApi, paymentApi, creatorApi, payoutApi } from '../services/api';
+import { authApi, marketplaceApi, bookingApi, adminApi, paymentApi, creatorApi, payoutApi, grievanceApi, notificationApi } from '../services/api';
 import { callSignal } from '../services/callSignal';
 import { isBookingForInfluencer, isBookingForUser, mapBackendBookingToFrontend } from '../utils/bookingUtils';
 
@@ -61,7 +61,7 @@ interface AppContextType {
   registerUser: (details: { name: string; email: string; phone: string; password: string }) => Promise<{ success: boolean; message?: string }>;
   loginInfluencer: (identifier: string, password: string) => Promise<{ success: boolean; message?: string }>;
   registerInfluencer: (details: { name: string; handle: string; email: string; phone: string; category: Category; bio?: string; password: string }) => Promise<{ success: boolean; message?: string }>;
-  loginAdmin: (email: string, password: string) => { success: boolean; message?: string };
+  loginAdmin: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
 
   // Active View inside each role's dashboard
@@ -652,9 +652,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
   }, []);
 
-  // Validate restored fan/creator session against /api/auth/me
+  // Validate restored session against /api/auth/me
   useEffect(() => {
-    if (!isAuthenticated || currentRole === 'admin') return;
+    if (!isAuthenticated) return;
     const token = localStorage.getItem('bms_access_token');
     if (!token) {
       setIsAuthenticated(false);
@@ -1047,34 +1047,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // 5. Hidden Admin Login
-  const loginAdmin = (email: string, password: string) => {
+  // 5. Real Admin Login via Backend JWT
+  const loginAdmin = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
     const cleanEmail = email.trim().toLowerCase();
-
-    // Check credentials (accepts admin@bookmystar.in or admin test passwords)
-    if (!cleanEmail.includes('admin') && !cleanEmail.includes('bookmystar')) {
-      return { success: false, message: 'Access Denied: Invalid administrator credentials.' };
+    if (!cleanEmail || !password) {
+      return { success: false, message: 'Please enter administrator email and password.' };
     }
 
-    const adminSession: AdminUser = {
-      id: 'admin-super-1',
-      name: 'Rajesh Verma',
-      email: cleanEmail,
-      role: 'Super Admin',
-      accessLevel: 4
-    };
+    try {
+      const res: any = await authApi.login({ email: cleanEmail, password });
+      const userObj = res?.user || res?.data?.user;
+      const tokens = res?.tokens || res?.data?.tokens;
 
-    setIsAuthenticated(true);
-    setCurrentRole('admin');
-    setCurrentAdmin(adminSession);
-    setCurrentUser(null);
-    setCurrentInfluencer(null);
-    setActiveView('overview');
-    navigate('/admin/dashboard');
+      if (!userObj || userObj.role !== 'ADMIN') {
+        return { success: false, message: 'Access Denied: Administrator privileges required.' };
+      }
 
-    addAuditLog('ADMIN_LOGIN', 'Settings', 'auth', `Admin ${adminSession.name} logged into Operations Console.`);
-    showToast('Administrator authenticated with Root Privileges.');
-    return { success: true };
+      if (tokens?.accessToken) {
+        localStorage.setItem('bms_access_token', tokens.accessToken);
+      }
+
+      const adminSession: AdminUser = {
+        id: userObj.id,
+        name: userObj.name || 'Super Admin',
+        email: userObj.email,
+        role: 'Super Admin',
+        accessLevel: 4
+      };
+
+      setIsAuthenticated(true);
+      setCurrentRole('admin');
+      setCurrentAdmin(adminSession);
+      setCurrentUser(null);
+      setCurrentInfluencer(null);
+      setActiveView('overview');
+      navigate('/admin/dashboard');
+
+      showToast('Administrator authenticated with Root Privileges.');
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Access Denied: Invalid administrator credentials.' };
+    }
   };
 
   // 6. Logout
@@ -1187,14 +1200,124 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Auto-synchronize live bookings from backend on session mount and role/creator switch
+  // Auto-synchronize live bookings & notifications from backend on session mount
   useEffect(() => {
     if (currentInfluencer) {
       refreshBookings(currentInfluencer.id || currentInfluencer.handle);
     } else if (currentUser) {
       refreshBookings();
     }
-  }, [currentInfluencer?.id, currentInfluencer?.handle, currentUser?.id]);
+    if (isAuthenticated && currentRole === 'admin') {
+      Promise.all([
+        adminApi.getUsers().catch(() => null),
+        adminApi.getBookings().catch(() => null),
+        adminApi.getPayments().catch(() => null),
+        adminApi.getSettings().catch(() => null),
+        adminApi.getGrievances().catch(() => null),
+        adminApi.getAuditLogs().catch(() => null),
+      ]).then(([uRes, bRes, pRes, sRes, gRes, aRes]) => {
+        if (Array.isArray(uRes) && uRes.length > 0) {
+          const mappedUsers = uRes
+            .filter((u: any) => u.role === 'FAN')
+            .map((u: any) => ({
+              id: u.fanProfile?.id || u.id,
+              name: u.fanProfile?.name || u.email.split('@')[0],
+              email: u.email,
+              phone: u.phone || '',
+              avatar: u.fanProfile?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+              role: 'user' as const,
+              status: (u.status || 'ACTIVE').toLowerCase() as any,
+              createdAt: u.createdAt ? String(u.createdAt).slice(0, 10) : '',
+              totalSpent: u.fanProfile?.totalSpent || 0,
+              totalBookings: u.fanProfile?.bookingsCount || 0,
+            }));
+          if (mappedUsers.length > 0) setUsers(mappedUsers);
+        }
+        if (Array.isArray(bRes) && bRes.length > 0) {
+          setBookings(bRes.map(mapBackendBookingToFrontend));
+        }
+        if (pRes?.payouts && Array.isArray(pRes.payouts) && pRes.payouts.length > 0) {
+          setPayouts(pRes.payouts.map((p: any) => ({
+            id: p.id,
+            payoutRef: p.payoutRef,
+            influencerId: p.creatorId,
+            influencerName: p.creator?.name || 'Creator',
+            influencerAvatar: p.creator?.avatar || 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=300&auto=format&fit=crop&q=80',
+            amount: p.amount,
+            method: (p.method || 'upi').toLowerCase() as any,
+            destination: p.destination,
+            status: (p.status === 'PROCESSED' ? 'paid' : (p.status || 'pending').toLowerCase()) as any,
+            utrRef: p.utrRef,
+            rejectionReason: p.rejectionReason,
+            requestedAt: p.createdAt ? String(p.createdAt).slice(0, 16).replace('T', ' ') : '',
+          })));
+        }
+        if (sRes) {
+          setSettings(prev => ({
+            ...prev,
+            commissionRate: sRes.commissionRatePercent ?? prev.commissionRate,
+            minPayoutAmount: sRes.minPayoutAmount ?? prev.minPayoutAmount,
+            requireVerificationForBooking: sRes.requireVerificationForBooking ?? prev.requireVerificationForBooking,
+          }));
+        }
+        if (Array.isArray(gRes) && gRes.length > 0) {
+          setGrievances(gRes.map((g: any) => ({
+            id: g.id,
+            ticketRef: g.ticketRef,
+            raisedBy: g.submitter?.role === 'CREATOR' ? 'influencer' : 'user',
+            submitterId: g.submitterId,
+            submitterName: g.submitter?.email || 'User',
+            submitterRole: g.submitter?.role === 'CREATOR' ? 'influencer' : 'user',
+            bookingRef: g.booking?.bookingRef,
+            category: (g.category || 'other') as any,
+            priority: (g.priority || 'medium').toLowerCase() as any,
+            subject: g.subject,
+            description: g.description,
+            status: (g.status === 'IN_REVIEW' ? 'in_progress' : (g.status || 'open').toLowerCase()) as any,
+            createdAt: g.createdAt ? String(g.createdAt).slice(0, 16).replace('T', ' ') : '',
+            updatedAt: g.updatedAt ? String(g.updatedAt).slice(0, 16).replace('T', ' ') : '',
+            responses: (g.messages || []).map((m: any) => ({
+              id: m.id,
+              sender: m.sender?.email || 'Support',
+              role: m.sender?.role === 'ADMIN' ? 'admin' : m.sender?.role === 'CREATOR' ? 'influencer' : 'user',
+              message: m.message,
+              timestamp: m.createdAt ? String(m.createdAt).slice(0, 16).replace('T', ' ') : '',
+            })),
+          })));
+        }
+        if (Array.isArray(aRes) && aRes.length > 0) {
+          setAuditLogs(aRes.map((l: any) => ({
+            id: l.id,
+            adminId: l.adminId,
+            adminName: l.admin?.email || 'Admin',
+            action: l.action,
+            targetType: l.targetType,
+            targetId: l.targetId || '',
+            details: l.details || '',
+            ipAddress: l.ipAddress || '127.0.0.1',
+            timestamp: l.timestamp ? String(l.timestamp).slice(0, 16).replace('T', ' ') : '',
+          })));
+        }
+      });
+    }
+    if (isAuthenticated && currentRole !== 'admin') {
+      notificationApi.list().then((res: any) => {
+        if (Array.isArray(res) && res.length > 0) {
+          const mapped = res.map((n: any) => ({
+            id: n.id,
+            targetAudience: 'all' as const,
+            recipientId: n.userId,
+            title: n.title,
+            message: n.message,
+            type: (n.type || 'system').toLowerCase() as any,
+            read: Boolean(n.isRead),
+            createdAt: n.createdAt ? String(n.createdAt).slice(0, 16).replace('T', ' ') : '',
+          }));
+          setNotifications(mapped);
+        }
+      }).catch(() => {});
+    }
+  }, [currentInfluencer?.id, currentInfluencer?.handle, currentUser?.id, isAuthenticated, currentRole]);
 
   // Booking Flow
   const createBooking = async (details: {
@@ -1400,6 +1523,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     addAuditLog('PROCESS_REFUND', 'Booking', booking.bookingRef, `Full refund ₹${booking.amount} issued via ${refundRef}`, reason);
+    adminApi.refundBooking(bookingId, reason).catch(() => {});
     showToast(`Refund of ₹${booking.amount} processed.`);
   };
 
@@ -1415,6 +1539,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (currentUser?.id === id) {
       setCurrentUser(prev => prev ? { ...prev, ...updates } : null);
     }
+    authApi.updateProfile({
+      name: updates.name,
+      phone: updates.phone,
+      avatar: updates.avatar,
+      bio: updates.bio,
+    }).catch(() => {});
     showToast('Fan profile updated successfully.');
   };
 
@@ -1582,6 +1712,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    adminApi.verifyCreatorKyc(influencerId, 'APPROVED').catch(() => {});
     addAuditLog('APPROVE_VERIFICATION', 'Influencer', influencerId, `Approved creator identity verification. Enabled paid booking status.`);
     showToast('Creator verified and approved for bookings!');
   };
@@ -1593,6 +1724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    adminApi.verifyCreatorKyc(influencerId, 'REJECTED', reason).catch(() => {});
     addAuditLog('REJECT_VERIFICATION', 'Influencer', influencerId, `Verification rejected: ${reason}`, reason);
     showToast('Creator verification application rejected.');
   };
@@ -1604,6 +1736,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return u;
     }));
+    adminApi.updateUserStatus(userId, action === 'activate' ? 'ACTIVE' : 'SUSPENDED').catch(() => {});
     addAuditLog(action === 'activate' ? 'ACTIVATE_USER' : 'SUSPEND_USER', 'User', userId, `User account ${action}d by administrator.`);
     showToast(`User account ${action}d.`);
   };
@@ -1615,6 +1748,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return inf;
     }));
+    adminApi.verifyCreatorKyc(influencerId, action === 'activate' ? 'APPROVED' : 'REJECTED', action === 'suspend' ? 'Suspended by admin' : undefined).catch(() => {});
     addAuditLog(action === 'activate' ? 'ACTIVATE_INFLUENCER' : 'SUSPEND_INFLUENCER', 'Influencer', influencerId, `Creator account ${action}d.`);
     showToast(`Creator account ${action}d.`);
   };
@@ -1643,6 +1777,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return i;
     }));
 
+    adminApi.updatePayout(payoutId, 'PROCESSED', utr).catch(() => {});
     addAuditLog('APPROVE_PAYOUT', 'Payout', payout.payoutRef, `Disbursed ₹${payout.amount} to ${payout.influencerName}. Bank UTR: ${utr}`);
     showToast(`Payout ${payout.payoutRef} approved! UTR: ${utr}`);
   };
@@ -1665,12 +1800,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return i;
     }));
 
+    adminApi.updatePayout(payoutId, 'REJECTED', undefined, reason).catch(() => {});
     addAuditLog('REJECT_PAYOUT', 'Payout', payout.payoutRef, `Payout rejected: ${reason}`, reason);
     showToast('Payout rejected. Funds restored to creator balance.');
   };
 
   const updateSettings = (newSettings: Partial<PlatformSettings>) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
+    adminApi.updateSettings({
+      ...(newSettings.commissionRate !== undefined ? { commissionRatePercent: newSettings.commissionRate } : {}),
+      ...(newSettings.minPayoutAmount !== undefined ? { minPayoutAmount: newSettings.minPayoutAmount } : {}),
+      ...(newSettings.requireVerificationForBooking !== undefined ? { requireVerificationForBooking: newSettings.requireVerificationForBooking } : {}),
+    }).catch(() => {});
     addAuditLog('UPDATE_SETTINGS', 'Settings', 'global', `Platform settings adjusted.`);
     showToast('Settings saved.');
   };
@@ -1686,6 +1827,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
     };
     setNotifications(prev => [notif, ...prev]);
+    adminApi.broadcastAnnouncement(title, message, targetAudience.toUpperCase()).catch(() => {});
     addAuditLog('BROADCAST_ANNOUNCEMENT', 'Settings', 'broadcast', `Sent announcement: "${title}"`);
     showToast('Announcement broadcasted.');
   };
@@ -1730,6 +1872,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setGrievances(prev => [newGrievance, ...prev]);
+    grievanceApi.create({
+      category: ticket.customCategory || ticket.category,
+      priority: ticket.priority.toUpperCase(),
+      subject: ticket.subject,
+      description: ticket.description,
+      bookingRef: ticket.bookingRef,
+    }).catch(() => {});
     showToast(`Support ticket ${newGrievance.ticketRef} created.`);
   };
 
@@ -1757,6 +1906,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return g;
     }));
+    if (!isInternalNote) {
+      grievanceApi.reply(ticketId, message).catch(() => {});
+    }
     showToast(isInternalNote ? 'Internal note added.' : 'Reply sent.');
   };
 
@@ -1767,6 +1919,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return g;
     }));
+    const backendStatus = status === 'in_progress' ? 'IN_REVIEW' : status.toUpperCase();
+    adminApi.updateGrievanceStatus(ticketId, backendStatus).catch(() => {});
     addAuditLog('UPDATE_GRIEVANCE_STATUS', 'User', ticketId, `Grievance ticket marked as ${status}`);
     showToast(`Ticket status updated to ${status}.`);
   };
@@ -1911,9 +2065,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 };
 
 export const useApp = () => {
-  const context = useContext(AppContext);
-  if (!context) {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
     throw new Error('useApp must be used within an AppProvider');
   }
-  return context;
+  return ctx;
 };

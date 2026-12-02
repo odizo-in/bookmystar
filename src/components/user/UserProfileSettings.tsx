@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Booking } from '../../types';
+import { authApi } from '../../services/api';
 import {
   User,
   Mail,
@@ -200,14 +201,14 @@ export const UserProfileSettings: React.FC = () => {
   };
 
   // Save Security / Password
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
       showToast('Please provide your current password.');
       return;
     }
-    if (newPassword.length < 8) {
-      showToast('New password must be at least 8 characters long.');
+    if (newPassword.length < 6) {
+      showToast('New password must be at least 6 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -215,10 +216,15 @@ export const UserProfileSettings: React.FC = () => {
       return;
     }
 
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    showToast('Account password updated successfully.');
+    try {
+      await authApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showToast('Account password updated successfully.');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update password.');
+    }
   };
 
   // Toggle 2FA

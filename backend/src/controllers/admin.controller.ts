@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { adminService } from '../services/admin.service';
 import { payoutService } from '../services/payout.service';
+import { grievanceService } from '../services/grievance.service';
 import { UserStatus } from '../config/prisma';
 
 export class AdminController {
@@ -172,6 +173,55 @@ export class AdminController {
     try {
       const logs = await adminService.listAuditLogs();
       res.status(200).json({ success: true, data: logs });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async refundBooking(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const adminId = req.user?.id || 'admin-root';
+      const result = await adminService.refundBooking(adminId, req.params.id, req.body.reason || 'Admin refund');
+      res.status(200).json({ success: true, message: 'Booking refunded.', data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateGrievanceStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { status, internalNotes } = req.body;
+      const updated = await grievanceService.updateStatus(req.params.id, status, internalNotes);
+      res.status(200).json({ success: true, data: updated });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async moderateMedia(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const adminId = req.user?.id || 'admin-root';
+      const result = await adminService.moderateMedia(adminId, req.params.id, Boolean(req.body.isVisible), req.body.reason);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listStaff(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const staff = await adminService.listStaff();
+      res.status(200).json({ success: true, data: staff });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createStaff(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const adminId = req.user?.id || 'admin-root';
+      const staff = await adminService.createStaff(adminId, req.body);
+      res.status(201).json({ success: true, data: staff });
     } catch (error) {
       next(error);
     }

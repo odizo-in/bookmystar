@@ -1,5 +1,7 @@
+import bcrypt from 'bcryptjs';
 import { prisma } from '../config/prisma';
-import { VerificationStatus, UserStatus } from '../config/prisma';
+import { VerificationStatus, UserStatus, Role } from '../config/prisma';
+import { HttpError } from '../middleware/error.middleware';
 
 export class AdminService {
   /**
@@ -351,6 +353,93 @@ export class AdminService {
         admin: { select: { email: true } },
       },
     });
+  }
+
+  /**
+   * Refund a Booking and update Payment / Escrow
+   */
+  async refundBooking(adminId: string, bookingId: string, reason: string) {
+    const booking = await prisma.booking.findFirst({
+      where: { OR: [{ id: bookingId }, { bookingRef: bookingId }] },
+      include: { payment: true, escrow: true },
+    });
+    if (!booking) throw new HttpError('Booking not found.', 404);
+    if (booking.paymentStatus === 'REFUNDED') {
+      throw new HttpError('Booking has already been refunded.', 400);
+    }
+
+    const refundRef = `REF-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (booking.payment) {
+      await prisma.refund.create({
+        data: {
+          bookingId: booking.id,
+          paymentId: booking.payment.id,
+          amount: booking.amount,
+          reason,
+          status: 'REFUNDED',
+        },
+      });
+      await prisma.payment.update({
+        where: { id: booking.payment.id },
+        data: { status: 'REFUNDED' },
+      });
+    }
+
+    const updated = await prisma.booking.update({
+      where: { id: booking.id },
+      data: { bookingStatus: 'CANCELLED', paymentStatus: 'REFUNDED' },
+    });
+
+    if (booking.escrow && booking.escrow.status === 'HELD') {
+      await prisma.escrowTransaction.update({
+        where: { id: booking.escrow.id },
+        data: { status: 'REFUNDED', releaseDate: new Date() },
+      });
+      await prisma.creatorWallet.updateMany({
+        where: { creatorId: booking.creatorId },
+        data: { escrowBalance: { decrement: booking.escrow.netCreatorAmount } },
+      });
+    }
+
+    await this.logAction(adminId, 'PROCESS_REFUND', 'BOOKING', booking.bookingRef, `Refund ${refundRef}: ${reason}`);
+    return { booking: updated, refundRef };
+  }
+
+  /**
+   * Moderate Creator Gallery Media
+   */
+  async moderateMedia(adminId: string, mediaId: string, isVisible: boolean, reason?: string) {
+    if (!isVisible) {
+      await prisma.creatorMedia.deleteMany({ where: { id: mediaId } });
+    }
+    await this.logAction(adminId, isVisible ? 'MEDIA_APPROVED' : 'MEDIA_REMOVED', 'CREATOR_MEDIA', mediaId, reason);
+    return { id: mediaId, isVisible };
+  }
+
+  /**
+   * Admin Staff & RBAC Directory
+   */
+  async listStaff() {
+    return await prisma.user.findMany({
+      where: { role: Role.ADMIN },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, email: true, status: true, createdAt: true },
+    });
+  }
+
+  async createStaff(adminId: string, data: { email: string; password: string }) {
+    const cleanEmail = data.email.toLowerCase().trim();
+    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) throw new HttpError('An account with this email already exists.', 409);
+
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const created = await prisma.user.create({
+      data: { email: cleanEmail, passwordHash, role: Role.ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true, email: true, status: true, createdAt: true },
+    });
+
+    await this.logAction(adminId, 'CREATE_ADMIN_STAFF', 'USER', created.id, `Provisioned admin ${cleanEmail}`);
+    return created;
   }
 }
 

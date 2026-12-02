@@ -92,6 +92,11 @@ export const authApi = {
   me: () => api.get('/auth/me'),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (token: string, newPassword: string) => api.post('/auth/reset-password', { token, newPassword }),
+  updateProfile: (payload: { name?: string; phone?: string; avatar?: string; bio?: string }) =>
+    api.put('/auth/profile', payload),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post('/auth/change-password', { currentPassword, newPassword }),
+  deactivateAccount: () => api.post('/auth/deactivate'),
 };
 
 export const marketplaceApi = {
@@ -167,6 +172,12 @@ export const payoutApi = {
   getMyPayouts: () => api.get('/payouts/my-payouts'),
 };
 
+export const notificationApi = {
+  list: () => api.get('/notifications'),
+  markRead: (id: string) => api.put(`/notifications/${encodeURIComponent(id)}/read`),
+  markAllRead: () => api.put('/notifications/read-all'),
+};
+
 export const adminApi = {
   getOverview: () => api.get('/admin/overview'),
   getUsers: () => api.get('/admin/users'),
@@ -176,13 +187,24 @@ export const adminApi = {
   verifyCreatorKyc: (id: string, status: 'APPROVED' | 'REJECTED', rejectionReason?: string) =>
     api.post(`/admin/creators/${id}/kyc`, { status, rejectionReason }),
   getBookings: () => api.get('/admin/bookings'),
+  refundBooking: (id: string, reason: string) => api.post(`/admin/bookings/${id}/refund`, { reason }),
   getPayments: () => api.get('/admin/payments'),
-  updatePayout: (id: string, status: string, utrRef?: string) =>
-    api.put(`/admin/payouts/${id}`, { status, utrRef }),
+  updatePayout: (id: string, status: string, utrRef?: string, rejectionReason?: string) =>
+    api.put(`/admin/payouts/${id}`, { status, utrRef, rejectionReason }),
   getSettings: () => api.get('/admin/settings'),
   updateSettings: (settings: any) => api.put('/admin/settings', settings),
   getGrievances: () => api.get('/admin/grievances'),
-  getAuditLogs: () => api.get('/admin/audit-logs'),
+  updateGrievanceStatus: (id: string, status: string, internalNotes?: string) =>
+    api.put(`/admin/grievances/${id}`, { status, internalNotes }),
+  getModeration: () => api.get('/admin/moderation'),
+  moderateReview: (id: string, isHidden: boolean, actionReason?: string) =>
+    api.put(`/admin/moderation/${id}`, { isHidden, actionReason }),
+  moderateMedia: (id: string, isVisible: boolean, reason?: string) =>
+    api.put(`/admin/media/${id}`, { isVisible, reason }),
+  getAnnouncements: () => api.get('/admin/announcements'),
   broadcastAnnouncement: (title: string, message: string, targetAudience = 'ALL') =>
     api.post('/admin/announcements', { title, message, targetAudience }),
+  getAuditLogs: () => api.get('/admin/audit-logs'),
+  getStaff: () => api.get('/admin/staff'),
+  createStaff: (payload: { email: string; password: string }) => api.post('/admin/staff', payload),
 };

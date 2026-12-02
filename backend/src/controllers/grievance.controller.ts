@@ -34,7 +34,7 @@ export class GrievanceController {
         return;
       }
 
-      const message = await grievanceService.replyTicket(id, senderId, req.body.message);
+      const message = await grievanceService.replyTicket(id, senderId, req.body.message, req.user?.role);
       res.status(201).json({
         success: true,
         message: 'Reply posted.',

@@ -164,6 +164,12 @@ export class AuthService {
       profileId,
     });
 
+    emailService.sendEmail(
+      cleanEmail,
+      'Welcome to BookMyStar!',
+      `<p>Hi ${data.name},</p><p>Your BookMyStar ${data.role === 'CREATOR' ? 'Creator Studio' : 'Fan'} account is ready.</p>`
+    ).catch(() => { });
+
     return {
       user: {
         id: userId.toString(),
@@ -331,6 +337,70 @@ export class AuthService {
     });
 
     return { message: 'Password has been reset successfully. You can now sign in.' };
+  }
+
+  /**
+   * Update authenticated user's profile (Fan)
+   */
+  async updateProfile(userId: string, data: { name?: string; phone?: string; avatar?: string; bio?: string }) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { fanProfile: true },
+    });
+    if (!user) throw new HttpError('User not found.', 404);
+
+    if (data.phone !== undefined) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { phone: data.phone || null },
+      });
+    }
+
+    if (user.fanProfile) {
+      const updatedFan = await prisma.fanProfile.update({
+        where: { userId },
+        data: {
+          ...(data.name && { name: data.name }),
+          ...(data.avatar && { avatar: data.avatar }),
+          ...(data.bio !== undefined && { bio: data.bio }),
+        },
+      });
+      return updatedFan;
+    }
+
+    return { updated: true };
+  }
+
+  /**
+   * Change password for authenticated user
+   */
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new HttpError('User not found.', 404);
+
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      throw new HttpError('Current password is incorrect.', 401);
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    return { message: 'Account password updated successfully.' };
+  }
+
+  /**
+   * Deactivate authenticated user's account
+   */
+  async deactivateAccount(userId: string) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { status: UserStatus.DEACTIVATED },
+    });
+    return { message: 'Account deactivated.' };
   }
 }
 

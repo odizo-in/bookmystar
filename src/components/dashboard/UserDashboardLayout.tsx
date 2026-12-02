@@ -237,7 +237,10 @@ export const UserDashboardLayout: React.FC = () => {
                       <span className="text-[10px] text-slate-400">{unreadNotifs.length} unread</span>
                     </div>
                     <div className="mt-2 space-y-2 max-h-64 overflow-y-auto">
-                      {notifications.slice(0, 4).map(n => (
+                      {notifications
+                        .filter(n => n.targetAudience === 'all' || n.targetAudience === 'users')
+                        .slice(0, 4)
+                        .map(n => (
                         <div key={n.id} className="p-2 rounded-xl bg-slate-50 text-xs">
                           <div className="font-semibold text-slate-900">{n.title}</div>
                           <p className="text-[11px] text-slate-500 mt-0.5">{n.message}</p>

@@ -13,5 +13,8 @@ router.post('/logout', (req, res) => authController.logout(req, res));
 router.get('/me', authenticateJwt, (req, res, next) => authController.getMe(req, res, next));
 router.post('/forgot-password', authLimiter, validateRequest(forgotPasswordSchema), (req, res, next) => authController.forgotPassword(req, res, next));
 router.post('/reset-password', authLimiter, validateRequest(resetPasswordSchema), (req, res, next) => authController.resetPassword(req, res, next));
+router.put('/profile', authenticateJwt, (req, res, next) => authController.updateProfile(req, res, next));
+router.post('/change-password', authenticateJwt, (req, res, next) => authController.changePassword(req, res, next));
+router.post('/deactivate', authenticateJwt, (req, res, next) => authController.deactivateAccount(req, res, next));
 
 export default router;

@@ -249,41 +249,53 @@ export const AdminOverview: React.FC = () => {
             </div>
           </div>
 
-          {/* Bar Chart Simulation */}
+          {/* Real Booking Volume Chart */}
           <div className="space-y-4 pt-2">
             <div className="h-44 flex items-end justify-between gap-2 pt-6 pb-2 px-2 border-b border-slate-100">
-              {[
-                { day: 'Nov 05', amount: 199, h: '25%' },
-                { day: 'Nov 06', amount: 549, h: '45%' },
-                { day: 'Nov 07', amount: 699, h: '60%' },
-                { day: 'Nov 08', amount: 799, h: '70%' },
-                { day: 'Nov 09', amount: 1198, h: '85%' },
-                { day: 'Nov 10', amount: 1498, h: '95%' },
-                { day: 'Nov 11', amount: 499, h: '40%' }
-              ].map(item => (
-                <div key={item.day} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                  <div className="text-[10px] text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity font-mono font-medium">
-                    ₹{item.amount}
+              {(() => {
+                const days = Array.from({ length: 7 }, (_, idx) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - (6 - idx));
+                  const dateStr = d.toISOString().split('T')[0];
+                  const label = d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+                  const amount = bookings
+                    .filter(b => b.scheduledDate === dateStr && b.paymentStatus !== 'refunded')
+                    .reduce((s, b) => s + (b.amount || 0), 0);
+                  return { day: label, amount };
+                });
+                const maxAmt = Math.max(...days.map(x => x.amount), 1);
+                return days.map(item => (
+                  <div key={item.day} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                    <div className="text-[10px] text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity font-mono font-medium">
+                      ₹{item.amount}
+                    </div>
+                    <div
+                      className="w-full max-w-[32px] rounded-t-lg bg-gradient-to-t from-indigo-600 via-indigo-500 to-emerald-400 group-hover:brightness-110 transition-all shadow-sm"
+                      style={{ height: `${Math.max(8, Math.round((item.amount / maxAmt) * 95))}%` }}
+                    />
+                    <span className="text-[10px] text-slate-500 font-medium">{item.day}</span>
                   </div>
-                  <div
-                    className="w-full max-w-[32px] rounded-t-lg bg-gradient-to-t from-indigo-600 via-indigo-500 to-emerald-400 group-hover:brightness-110 transition-all shadow-sm"
-                    style={{ height: item.h }}
-                  />
-                  <span className="text-[10px] text-slate-500 font-medium">{item.day}</span>
-                </div>
-              ))}
+                ));
+              })()}
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-600 px-2 font-medium">
-              <span className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-indigo-500 inline-block shadow-sm" />
-                Video Sessions (68%)
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block shadow-sm" />
-                Voice Sessions (32%)
-              </span>
-            </div>
+            {(() => {
+              const totalCount = bookings.length || 1;
+              const videoPct = Math.round((bookings.filter(b => b.callType === 'video').length / totalCount) * 100);
+              const voicePct = 100 - videoPct;
+              return (
+                <div className="flex items-center justify-between text-xs text-slate-600 px-2 font-medium">
+                  <span className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-indigo-500 inline-block shadow-sm" />
+                    Video Sessions ({videoPct}%)
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block shadow-sm" />
+                    Voice Sessions ({voicePct}%)
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import { prisma } from '../config/prisma';
 import { GrievancePriority, GrievanceStatus } from '../config/prisma';
+import { HttpError } from '../middleware/error.middleware';
 
 export class GrievanceService {
   /**
@@ -39,28 +40,35 @@ export class GrievanceService {
   }
 
   /**
-   * Post a reply to ticket
+   * Post a reply to ticket with ownership verification
    */
-  async replyTicket(grievanceId: string, senderId: string, message: string) {
-    return await prisma.$transaction(async (tx) => {
-      const msg = await tx.grievanceMessage.create({
-        data: {
-          grievanceId,
-          senderId,
-          message,
-        },
-        include: {
-          sender: { select: { email: true, role: true } },
-        },
-      });
+  async replyTicket(grievanceId: string, senderId: string, message: string, senderRole?: string) {
+    const ticket = await prisma.grievance.findUnique({ where: { id: grievanceId } });
+    if (!ticket) {
+      throw new HttpError('Grievance ticket not found.', 404);
+    }
 
-      await tx.grievance.update({
-        where: { id: grievanceId },
-        data: { updatedAt: new Date() },
-      });
+    if (senderRole !== 'ADMIN' && ticket.submitterId !== senderId) {
+      throw new HttpError('Unauthorized to reply to this ticket.', 403);
+    }
 
-      return msg;
+    const msg = await prisma.grievanceMessage.create({
+      data: {
+        grievanceId,
+        senderId,
+        message,
+      },
+      include: {
+        sender: { select: { email: true, role: true } },
+      },
     });
+
+    await prisma.grievance.update({
+      where: { id: grievanceId },
+      data: { updatedAt: new Date() },
+    });
+
+    return msg;
   }
 
   /**
