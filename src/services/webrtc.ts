@@ -41,6 +41,7 @@ export class WebRTCService {
   private facingMode: 'user' | 'environment' = 'user';
   private iceCandidatesQueue: RTCIceCandidateInit[] = [];
   private isMakingOffer = false;
+  private isJoined = false;
   private iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -66,8 +67,16 @@ export class WebRTCService {
    * Start 1-to-1 WebRTC Call Session
    */
   public async joinCall(booking: Booking, isInfluencer: boolean, customIceServers?: RTCIceServer[]) {
+    if (this.isJoined) {
+      this.leaveCall();
+    }
+    this.isJoined = true;
     this.booking = booking;
     this.isInfluencer = isInfluencer;
+    this.isMicMuted = false;
+    this.isCameraOff = false;
+    this.facingMode = 'user';
+    this.iceCandidatesQueue = [];
     if (customIceServers && customIceServers.length > 0) {
       this.iceServers = customIceServers;
     }
@@ -99,12 +108,14 @@ export class WebRTCService {
         this.isMicMuted = true;
       }
 
-      this.events.onError?.(
-        mediaErr.name === 'NotAllowedError'
-          ? 'Camera/Mic permission denied. Joined in listen/chat mode.'
-          : mediaErr.message
-      );
+      const errorMessage =
+        mediaErr.name === 'NotAllowedError' || mediaErr.name === 'PermissionDeniedError'
+          ? 'Camera/Mic permission denied. Please allow access in browser settings.'
+          : mediaErr.message;
+      this.events.onError?.(errorMessage);
     }
+
+    if (!this.isJoined) return;
 
     this.setStatus('connecting');
 
@@ -118,27 +129,61 @@ export class WebRTCService {
   private async acquireUserMedia(isVideo: boolean): Promise<MediaStream> {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const insecureHint = typeof window !== 'undefined' && !window.isSecureContext
-        ? 'Camera/Mic requires http://localhost:3000 or HTTPS (unavailable on HTTP LAN IPs). Joined in listen/chat mode.'
+        ? 'Camera/Mic requires HTTPS or localhost. Open the HTTPS URL on mobile.'
         : 'Camera/Mic unavailable in this browser. Joined in listen/chat mode.';
       throw new Error(insecureHint);
     }
 
-    const constraints: MediaStreamConstraints = {
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-      video: isVideo
-        ? {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            facingMode: this.facingMode,
-          }
-        : false,
+    const audioConstraints: MediaTrackConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
     };
 
-    return await navigator.mediaDevices.getUserMedia(constraints);
+    if (!isVideo) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+      } catch {
+        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+    }
+
+    // Progressive mobile-friendly video constraint fallbacks
+    const videoAttempts: MediaTrackConstraints[] = [
+      {
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30, max: 30 },
+        facingMode: this.facingMode,
+      },
+      {
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+        facingMode: this.facingMode,
+      },
+      {
+        facingMode: this.facingMode,
+      },
+    ];
+
+    let lastErr: any;
+    for (const video of videoAttempts) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video });
+      } catch (err: any) {
+        lastErr = err;
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+          throw err;
+        }
+      }
+    }
+
+    // Final unconstrained fallback
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    } catch {
+      throw lastErr;
+    }
   }
 
   private initPeerConnection() {
@@ -246,6 +291,13 @@ export class WebRTCService {
   }
 
   private initSignalingSocket() {
+    if (this.socket) {
+      try {
+        this.socket.removeAllListeners();
+        this.socket.disconnect();
+      } catch {}
+      this.socket = null;
+    }
     const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
     const token = localStorage.getItem('bms_access_token') || '';
 
@@ -436,22 +488,54 @@ export class WebRTCService {
    * Switch between front and rear cameras (Mobile Devices)
    */
   public async switchCamera(): Promise<boolean> {
-    if (!this.localStream || this.booking?.callType !== 'video') return false;
+    if (!this.localStream || this.booking?.callType !== 'video' || !navigator.mediaDevices?.getUserMedia) {
+      return false;
+    }
+    const prevFacing = this.facingMode;
+    const nextFacing: 'user' | 'environment' = prevFacing === 'user' ? 'environment' : 'user';
+    const oldVideoTrack = this.localStream.getVideoTracks()[0];
+
+    const acquireNextTrack = async (): Promise<MediaStream> => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: nextFacing },
+          audio: false,
+        });
+      }
+    };
+
     try {
-      this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: this.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
+      let newStream: MediaStream;
+      try {
+        newStream = await acquireNextTrack();
+      } catch (err: any) {
+        // Mobile hardware often locks the camera exclusively; stop old track first and retry
+        if (oldVideoTrack && (err?.name === 'NotReadableError' || err?.name === 'AbortError')) {
+          oldVideoTrack.stop();
+          newStream = await acquireNextTrack();
+        } else {
+          throw err;
+        }
+      }
 
       const newVideoTrack = newStream.getVideoTracks()[0];
-      const oldVideoTrack = this.localStream.getVideoTracks()[0];
+      if (!newVideoTrack) {
+        throw new Error('No video track returned for selected camera');
+      }
+      newVideoTrack.enabled = !this.isCameraOff;
+      this.facingMode = nextFacing;
 
-      if (this.pc && oldVideoTrack && newVideoTrack) {
-        const senders = this.pc.getSenders();
-        const videoSender = senders.find(s => s.track?.kind === 'video');
+      if (this.pc) {
+        const videoSender = this.pc.getSenders().find(s => s.track?.kind === 'video');
         if (videoSender) {
           await videoSender.replaceTrack(newVideoTrack);
+        } else {
+          this.pc.addTrack(newVideoTrack, this.localStream);
         }
       }
 
@@ -463,9 +547,22 @@ export class WebRTCService {
       this.events.onLocalStream?.(this.localStream);
       return true;
     } catch (err: any) {
+      this.facingMode = prevFacing;
       console.warn('[WebRTC] Camera flip failed:', err);
       return false;
     }
+  }
+
+  public getFacingMode(): 'user' | 'environment' {
+    return this.facingMode;
+  }
+
+  public static isScreenShareSupported(): boolean {
+    return Boolean(
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getDisplayMedia === 'function'
+    );
   }
 
   /**
@@ -547,6 +644,9 @@ export class WebRTCService {
    * End call and release hardware & sockets
    */
   public leaveCall() {
+    this.isJoined = false;
+    this.isMakingOffer = false;
+    this.iceCandidatesQueue = [];
     this.setStatus('disconnected');
 
     // 1. Stop all tracks from media stream to release camera/mic lights
@@ -555,6 +655,13 @@ export class WebRTCService {
         try { t.stop(); } catch {}
       });
       this.localStream = null;
+    }
+
+    if (this.remoteStream) {
+      this.remoteStream.getTracks().forEach(t => {
+        try { t.stop(); } catch {}
+      });
+      this.remoteStream = null;
     }
 
     if (this.displayStream) {
@@ -574,6 +681,7 @@ export class WebRTCService {
     if (this.socket) {
       try {
         this.socket.emit('call:end', { roomName: this.roomName });
+        this.socket.removeAllListeners();
         this.socket.disconnect();
       } catch {}
       this.socket = null;

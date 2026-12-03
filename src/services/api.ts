@@ -57,7 +57,7 @@ class ApiClient {
 
       if (!response.ok) {
         const fallbackMsg =
-          response.status >= 502
+          response.status >= 502 || (response.status === 500 && !rawText)
             ? 'Backend server is unreachable. Please ensure the backend server is running on port 5000.'
             : `HTTP error ${response.status}`;
         throw new Error(data?.message || fallbackMsg);
