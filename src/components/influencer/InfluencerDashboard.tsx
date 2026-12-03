@@ -60,7 +60,7 @@ export const InfluencerDashboard: React.FC = () => {
       .then((res: any) => {
         if (res) setStudioStats(res);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [currentInfluencer.id]);
 
   // Bookings for this influencer
@@ -541,7 +541,6 @@ export const InfluencerDashboard: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-extrabold text-slate-900 uppercase tracking-wide">Recent Booking Inquiries</h3>
-              <p className="text-[11px] text-slate-500 font-medium">Live customer appointments & incoming scheduled sessions</p>
             </div>
           </div>
 
