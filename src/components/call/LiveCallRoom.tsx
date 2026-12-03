@@ -57,12 +57,15 @@ export const LiveCallRoom: React.FC = () => {
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [remotePeerVideoOff, setRemotePeerVideoOff] = useState(false);
   const [remotePeerAudioMuted, setRemotePeerAudioMuted] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   // Media element refs
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const webrtcRef = useRef<WebRTCService | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
 
   // Remaining duration countdown & elapsed call duration
   const durationSec = (activeCall?.booking.durationMinutes || 10) * 60;
@@ -92,23 +95,32 @@ export const LiveCallRoom: React.FC = () => {
 
     const webrtc = new WebRTCService({
       onLocalStream: (stream) => {
+        localStreamRef.current = stream;
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
           localVideoRef.current.play().catch(() => {});
         }
       },
       onRemoteStream: (stream) => {
+        remoteStreamRef.current = stream;
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = stream;
           remoteVideoRef.current.play().catch(() => {});
         }
         if (remoteAudioRef.current) {
           remoteAudioRef.current.srcObject = stream;
-          remoteAudioRef.current.play().catch(() => {});
+          remoteAudioRef.current.muted = false;
+          remoteAudioRef.current.play()
+            .then(() => setAudioBlocked(false))
+            .catch(() => setAudioBlocked(true));
         }
         const videoTracks = stream.getVideoTracks();
         setHasRemoteVideo(videoTracks.length > 0);
         setCallStatus('connected');
+      },
+      onMediaStateChange: ({ isMicMuted: micMuted, isCameraOff: camOff }) => {
+        setIsMicMuted(micMuted);
+        setIsCameraOff(camOff);
       },
       onConnectionStatus: (status) => {
         setWebrtcStatus(status);
@@ -132,6 +144,15 @@ export const LiveCallRoom: React.FC = () => {
       onCallTimeout: (msg) => {
         showToast(msg || 'Call duration limit reached. Session concluding.');
         setShowReviewModal(true);
+      },
+      onPeerEnded: () => {
+        webrtc.leaveCall();
+        showToast('Call ended by participant.');
+        if (!isInfluencerPerspective) {
+          setShowReviewModal(true);
+        } else {
+          endCall();
+        }
       },
       onChatMessage: (incomingMsg) => {
         setChatMessages(prev => [...prev, incomingMsg]);
@@ -652,6 +673,24 @@ export const LiveCallRoom: React.FC = () => {
             {/* Hidden Audio element for remote audio stream playback */}
             <audio ref={remoteAudioRef} autoPlay playsInline />
 
+            {/* Mobile Autoplay Audio Unlock Prompt (shown only if browser blocked autoplay) */}
+            {audioBlocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (remoteAudioRef.current) {
+                    remoteAudioRef.current.muted = false;
+                    remoteAudioRef.current.play()
+                      .then(() => setAudioBlocked(false))
+                      .catch(() => {});
+                  }
+                }}
+                className="absolute top-3 left-3 sm:top-5 sm:left-5 z-30 px-3 py-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold shadow-lg animate-pulse cursor-pointer"
+              >
+                Tap to Enable Audio
+              </button>
+            )}
+
             {/* Draggable Self Picture-in-Picture (PiP) Feed (Video Calls Only) */}
             {booking.callType === 'video' && (
               <div
@@ -664,26 +703,25 @@ export const LiveCallRoom: React.FC = () => {
                 className="absolute top-3 right-3 sm:top-5 sm:right-5 w-24 sm:w-44 aspect-[3/4] sm:aspect-video max-h-[30dvh] rounded-xl overflow-hidden bg-slate-950 border-2 border-slate-700/90 shadow-2xl z-20 touch-none cursor-grab active:cursor-grabbing"
                 title="Drag to move preview"
               >
-                {isCameraOff ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-slate-400 text-[10px] sm:text-xs p-1 text-center">
-                    <VideoOff className="w-4 h-4 sm:w-5 sm:h-5 mb-1" />
-                    <span>Camera Off</span>
-                  </div>
-                ) : (
-                  <div className="relative w-full h-full">
-                    <video
-                      ref={localVideoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className={`w-full h-full object-cover ${facingMode === 'user' ? 'transform -scale-x-100' : ''}`}
-                    />
-                    <div className="absolute bottom-1 left-1.5 text-[10px] bg-black/65 px-1.5 py-0.5 rounded text-white font-medium flex items-center gap-1">
-                      <span>You</span>
-                      {isMicMuted && <span className="text-rose-400">(Muted)</span>}
+                <div className="relative w-full h-full">
+                  <video
+                    ref={localVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`w-full h-full object-cover transition-opacity duration-200 ${facingMode === 'user' ? 'transform -scale-x-100' : ''} ${isCameraOff ? 'opacity-0' : 'opacity-100'}`}
+                  />
+                  {isCameraOff && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-800 text-slate-400 text-[10px] sm:text-xs p-1 text-center">
+                      <VideoOff className="w-4 h-4 sm:w-5 sm:h-5 mb-1" />
+                      <span>Camera Off</span>
                     </div>
+                  )}
+                  <div className="absolute bottom-1 left-1.5 text-[10px] bg-black/65 px-1.5 py-0.5 rounded text-white font-medium flex items-center gap-1 z-10">
+                    <span>You</span>
+                    {isMicMuted && <span className="text-rose-400">(Muted)</span>}
                   </div>
-                )}
+                </div>
               </div>
             )}
 

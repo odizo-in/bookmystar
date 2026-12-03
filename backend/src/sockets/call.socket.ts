@@ -16,6 +16,7 @@ interface RoomState {
   bookingRef: string;
   durationMinutes: number;
   participants: Map<string, CallParticipant>; // socketId -> participant
+  readyEmitted?: boolean;
   callStartedAt?: Date;
   timerHandle?: NodeJS.Timeout;
   reconnectGraceTimer?: NodeJS.Timeout;
@@ -216,13 +217,14 @@ export const setupCallSockets = (io: Server) => {
         role: user.role,
       });
 
-      // If both participants are present, signal that call is ready for WebRTC negotiation!
-      if (room!.participants.size >= 2) {
+      // If both participants are present, signal that call is ready for WebRTC negotiation (once per 2-peer join)
+      if (room!.participants.size >= 2 && !room!.readyEmitted) {
+        room!.readyEmitted = true;
         console.log(`[Call Socket] Both participants present in ${roomName}. Emitting call:ready.`);
         callNamespace.to(roomName).emit('call:ready', {
           roomName,
           bookingRef,
-          initiatorId: socket.id, // latest joiner triggers the offer
+          initiatorId: socket.id,
         });
 
         // Start server-side call duration countdown if not started yet
@@ -256,21 +258,13 @@ export const setupCallSockets = (io: Server) => {
       }
     });
 
-    // Auto-fire call:join on connection
+    // Auto-fire call:joined on connection (call:ready is emitted in call:join once client listeners are ready)
     socket.emit('call:joined', {
       roomName,
       bookingRef,
       peerCount: room.participants.size,
       durationMinutes: room.durationMinutes,
     });
-
-    if (room.participants.size >= 2) {
-      callNamespace.to(roomName).emit('call:ready', {
-        roomName,
-        bookingRef,
-        initiatorId: socket.id,
-      });
-    }
 
     // ================= 2. WEBRTC SIGNALING: OFFER =================
     socket.on('call:offer', (data: { sdp: any; to?: string }) => {
@@ -395,6 +389,9 @@ export const setupCallSockets = (io: Server) => {
     socket.on('disconnect', () => {
       console.log(`[Call Socket] User ${user.userId} disconnected from room: ${roomName}`);
       room?.participants.delete(socket.id);
+      if (room && room.participants.size < 2) {
+        room.readyEmitted = false;
+      }
 
       socket.to(roomName).emit('call:reconnecting', {
         peerId: socket.id,
