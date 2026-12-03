@@ -44,13 +44,26 @@ class ApiClient {
 
     try {
       const response = await fetch(url, config);
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: any = {};
 
-      if (!response.ok) {
-        throw new Error(data.message || `HTTP error ${response.status}`);
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = { message: rawText };
+        }
       }
 
-      return data.data !== undefined ? data.data : data;
+      if (!response.ok) {
+        const fallbackMsg =
+          response.status >= 502
+            ? 'Backend server is unreachable. Please ensure the backend server is running on port 5000.'
+            : `HTTP error ${response.status}`;
+        throw new Error(data?.message || fallbackMsg);
+      }
+
+      return data?.data !== undefined ? data.data : data;
     } catch (error: any) {
       console.warn(`[ApiClient] Request to ${endpoint} failed:`, error.message);
       throw error;
