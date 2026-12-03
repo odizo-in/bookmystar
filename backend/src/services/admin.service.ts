@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../config/prisma';
 import { VerificationStatus, UserStatus, Role } from '../config/prisma';
 import { HttpError } from '../middleware/error.middleware';
+import { getMongoDb, ObjectId } from '../config/mongoDirect';
 
 export class AdminService {
   /**
@@ -117,13 +118,32 @@ export class AdminService {
    * Update User Status (ACTIVE, SUSPENDED, DEACTIVATED)
    */
   async updateUserStatus(adminId: string, userId: string, status: UserStatus, reason?: string) {
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: { status },
-    });
+    const mongoDb = await getMongoDb();
+    let targetUser: any = null;
 
-    await this.logAction(adminId, `USER_STATUS_CHANGE_${status}`, 'USER', userId, `Reason: ${reason || 'N/A'}`);
-    return updated;
+    if (/^[0-9a-fA-F]{24}$/.test(userId)) {
+      const oid = new ObjectId(userId);
+      targetUser = await mongoDb.collection('User').findOne({ _id: oid });
+      if (!targetUser) {
+        const fan = await mongoDb.collection('FanProfile').findOne({ _id: oid });
+        if (fan?.userId) {
+          const fanUserOid = typeof fan.userId === 'string' ? new ObjectId(fan.userId) : fan.userId;
+          targetUser = await mongoDb.collection('User').findOne({ _id: fanUserOid });
+        }
+      }
+    }
+
+    if (!targetUser) {
+      throw new HttpError('User not found.', 404);
+    }
+
+    await mongoDb.collection('User').updateOne(
+      { _id: targetUser._id },
+      { $set: { status, updatedAt: new Date() } }
+    );
+
+    await this.logAction(adminId, `USER_STATUS_CHANGE_${status}`, 'USER', targetUser._id.toString(), `Reason: ${reason || 'N/A'}`);
+    return { ...targetUser, id: targetUser._id.toString(), status };
   }
 
   /**
@@ -148,50 +168,69 @@ export class AdminService {
   }
 
   /**
-   * Approve or Reject Creator KYC
+   * Approve or Reject Creator KYC (using direct MongoDB to support standalone & replica-set MongoDB)
    */
   async verifyCreatorKyc(adminId: string, creatorId: string, status: 'APPROVED' | 'REJECTED', rejectionReason?: string) {
-    return await prisma.$transaction(async (tx) => {
-      const isApproved = status === 'APPROVED';
+    const mongoDb = await getMongoDb();
+    const isApproved = status === 'APPROVED';
+    const nextStatus = isApproved ? VerificationStatus.APPROVED : VerificationStatus.REJECTED;
+    const now = new Date();
 
-      const updatedCreator = await tx.creatorProfile.update({
-        where: { id: creatorId },
-        data: {
+    const creatorFilter: any = /^[0-9a-fA-F]{24}$/.test(creatorId)
+      ? { _id: new ObjectId(creatorId) }
+      : { handle: creatorId.replace(/^@/, '') };
+
+    const existingCreator = await mongoDb.collection('CreatorProfile').findOne(creatorFilter);
+    if (!existingCreator) {
+      throw new HttpError('Creator profile not found.', 404);
+    }
+
+    await mongoDb.collection('CreatorProfile').updateOne(
+      { _id: existingCreator._id },
+      {
+        $set: {
           isVerified: isApproved,
-          verificationStatus: isApproved ? VerificationStatus.APPROVED : VerificationStatus.REJECTED,
+          verificationStatus: nextStatus,
+          updatedAt: now,
         },
-      });
+      }
+    );
 
-      await tx.creatorKYC.upsert({
-        where: { creatorId },
-        create: {
-          creatorId,
+    await mongoDb.collection('CreatorKYC').updateOne(
+      { creatorId: existingCreator._id },
+      {
+        $set: {
+          status: nextStatus,
+          reviewedBy: adminId,
+          reviewedAt: now,
+          rejectionReason: rejectionReason || null,
+          updatedAt: now,
+        },
+        $setOnInsert: {
+          creatorId: existingCreator._id,
           idDocType: 'PAN',
-          idDocUrl: '',
-          idDocName: '',
-          status: isApproved ? VerificationStatus.APPROVED : VerificationStatus.REJECTED,
-          reviewedBy: adminId,
-          reviewedAt: new Date(),
-          rejectionReason,
+          idDocUrl: existingCreator.idDocUrl || '',
+          idDocName: existingCreator.idDocName || '',
+          submittedAt: now,
         },
-        update: {
-          status: isApproved ? VerificationStatus.APPROVED : VerificationStatus.REJECTED,
-          reviewedBy: adminId,
-          reviewedAt: new Date(),
-          rejectionReason,
-        },
-      });
+      },
+      { upsert: true }
+    );
 
-      await this.logAction(
-        adminId,
-        `CREATOR_KYC_${status}`,
-        'CREATOR',
-        creatorId,
-        `KYC outcome: ${status}. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`
-      );
+    await this.logAction(
+      adminId,
+      `CREATOR_KYC_${status}`,
+      'CREATOR',
+      existingCreator._id.toString(),
+      `KYC outcome: ${status}. ${rejectionReason ? `Reason: ${rejectionReason}` : ''}`
+    );
 
-      return updatedCreator;
-    });
+    return {
+      ...existingCreator,
+      id: existingCreator._id.toString(),
+      isVerified: isApproved,
+      verificationStatus: nextStatus,
+    };
   }
 
   /**

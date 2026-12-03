@@ -21,10 +21,14 @@ declare global {
 
 export const authenticateJwt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    let token = req.cookies?.[CONSTANTS.TOKEN_COOKIE_NAME];
+    let token: string | undefined;
 
-    if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+    if (req.headers.authorization?.startsWith('Bearer ')) {
       token = req.headers.authorization.split(' ')[1];
+    }
+
+    if (!token) {
+      token = req.cookies?.[CONSTANTS.TOKEN_COOKIE_NAME];
     }
 
     if (!token) {

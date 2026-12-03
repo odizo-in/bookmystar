@@ -99,10 +99,12 @@ class CallSignalManager {
     this.currentInfluencerId = influencerId || null;
 
     try {
-      const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || 'http://localhost:5000';
+      const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
+      const token = typeof window !== 'undefined' ? localStorage.getItem('bms_access_token') || '' : '';
       this.socket = io(`${socketUrl}/calls`, {
         transports: ['websocket', 'polling'],
         auth: {
+          token,
           influencerId,
           userId,
           role: role || (influencerId ? 'influencer' : 'user'),

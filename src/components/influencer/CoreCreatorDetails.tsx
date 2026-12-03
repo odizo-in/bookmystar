@@ -99,7 +99,7 @@ export interface PlatformOption {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export const SUPPORTED_PLATFORMS: PlatformOption[] = [
+const SUPPORTED_PLATFORMS: PlatformOption[] = [
   {
     name: 'Instagram',
     key: 'instagram',

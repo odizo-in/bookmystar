@@ -80,6 +80,7 @@ export const LiveCallRoom: React.FC = () => {
       onLocalStream: (stream) => {
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
+          localVideoRef.current.play().catch(() => {});
         }
       },
       onRemoteStream: (stream) => {
@@ -147,24 +148,38 @@ export const LiveCallRoom: React.FC = () => {
     };
   }, [booking?.bookingRef, isInfluencerPerspective]);
 
-  // Keep video refs synced if stream arrives before or after render
+  // Keep video refs synced if stream arrives before or after render (including ringing -> connected transition)
   useEffect(() => {
     if (localVideoRef.current && webrtcRef.current) {
       const localStream = webrtcRef.current.getLocalStream();
-      if (localStream && localVideoRef.current.srcObject !== localStream) {
-        localVideoRef.current.srcObject = localStream;
+      if (localStream) {
+        if (localVideoRef.current.srcObject !== localStream) {
+          localVideoRef.current.srcObject = localStream;
+        }
+        localVideoRef.current.play().catch(() => {});
       }
     }
-  }, [webrtcStatus, isCameraOff]);
+  }, [webrtcStatus, isCameraOff, callStatus]);
 
   useEffect(() => {
-    if (remoteVideoRef.current && webrtcRef.current) {
+    if (webrtcRef.current) {
       const remoteStream = webrtcRef.current.getRemoteStream();
-      if (remoteStream && remoteVideoRef.current.srcObject !== remoteStream) {
-        remoteVideoRef.current.srcObject = remoteStream;
+      if (remoteStream) {
+        if (remoteVideoRef.current) {
+          if (remoteVideoRef.current.srcObject !== remoteStream) {
+            remoteVideoRef.current.srcObject = remoteStream;
+          }
+          remoteVideoRef.current.play().catch(() => {});
+        }
+        if (remoteAudioRef.current) {
+          if (remoteAudioRef.current.srcObject !== remoteStream) {
+            remoteAudioRef.current.srcObject = remoteStream;
+          }
+          remoteAudioRef.current.play().catch(() => {});
+        }
       }
     }
-  }, [webrtcStatus, hasRemoteVideo]);
+  }, [webrtcStatus, hasRemoteVideo, remotePeerVideoOff, callStatus]);
 
   // Listen for creator's response if caller is fan
   useEffect(() => {
@@ -442,18 +457,19 @@ export const LiveCallRoom: React.FC = () => {
                 </button>
               </div>
             ) : booking.callType === 'video' ? (
-              <div className="relative w-full h-full flex items-center justify-center bg-black">
-                {/* Real Remote WebRTC Video */}
+              <div className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
+                {/* Real Remote WebRTC Video (muted here; audio plays via remoteAudioRef so video autoplay is never blocked) */}
                 <video
                   ref={remoteVideoRef}
                   autoPlay
                   playsInline
-                  className={`w-full h-full object-cover filter brightness-95 transition-opacity duration-300 ${(!hasRemoteVideo || remotePeerVideoOff) ? 'opacity-0' : 'opacity-100'}`}
+                  muted
+                  className={`absolute inset-0 w-full h-full object-cover filter brightness-95 transition-opacity duration-300 ${(!hasRemoteVideo || remotePeerVideoOff) ? 'opacity-0' : 'opacity-100'}`}
                 />
 
                 {/* Remote Avatar Fallback when peer video is off or connecting */}
                 {(!hasRemoteVideo || remotePeerVideoOff) && (
-                  <div className="flex flex-col items-center justify-center p-6 space-y-4 text-center z-10">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 space-y-4 text-center z-10">
                     <div className="relative">
                       <img
                         src={isInfluencerPerspective ? booking.userAvatar : booking.influencerAvatar}
@@ -467,7 +483,11 @@ export const LiveCallRoom: React.FC = () => {
                         {isInfluencerPerspective ? booking.userName : booking.influencerName}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {remotePeerVideoOff ? 'Participant turned camera off' : 'Waiting for peer video stream...'}
+                        {remotePeerVideoOff
+                          ? 'Participant turned camera off'
+                          : isInfluencerPerspective
+                            ? 'Waiting for fan...'
+                            : 'Waiting for creator...'}
                       </p>
                     </div>
                   </div>
@@ -602,7 +622,7 @@ export const LiveCallRoom: React.FC = () => {
       </div>
 
       {/* Floating Call Action Controls Bar */}
-      <div className="py-4 px-6 bg-slate-950/95 border-t border-slate-800/80 flex items-center justify-center gap-4 z-30">
+      <div className="py-3 px-3 sm:py-4 sm:px-6 bg-slate-950/95 border-t border-slate-800/80 flex items-center justify-center flex-wrap gap-2 sm:gap-4 z-30">
         
         {/* Toggle Mic */}
         <button

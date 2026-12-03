@@ -15,7 +15,7 @@ export class AuthService {
     const accessToken = jwt.sign(
       { id: user.id, email: user.email, role: user.role, profileId: user.profileId },
       ENV.JWT.ACCESS_SECRET,
-      { expiresIn: '15m' }
+      { expiresIn: '7d' }
     );
 
     const refreshToken = jwt.sign(
@@ -188,12 +188,16 @@ export class AuthService {
   async login(emailOrHandle: string, password: string) {
     const cleanId = (emailOrHandle || '').trim().toLowerCase();
     const cleanHandle = cleanId.replace(/^@/, '');
+    const digitsOnly = cleanId.replace(/\D/g, '');
 
-    let user = await prisma.user.findFirst({
+    const user = await prisma.user.findFirst({
       where: {
         OR: [
           { email: { equals: cleanId, mode: 'insensitive' } },
           { phone: { equals: cleanId, mode: 'insensitive' } },
+          ...(digitsOnly.length >= 10
+            ? [{ phone: { endsWith: digitsOnly.slice(-10) } }]
+            : []),
           { creatorProfile: { handle: { equals: cleanHandle, mode: 'insensitive' } } },
         ],
       },

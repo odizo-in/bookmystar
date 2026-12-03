@@ -665,7 +665,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    authApi.me().catch((err: any) => {
+    authApi.me()
+      .then((me: any) => {
+        if (!me) return;
+        if (me.role === 'CREATOR' && me.creatorProfile) {
+          const cp = me.creatorProfile;
+          const verStatus = cp.verificationStatus === 'APPROVED'
+            ? 'approved'
+            : cp.verificationStatus === 'REJECTED'
+              ? 'rejected'
+              : 'pending';
+          setCurrentInfluencer(prev => prev ? {
+            ...prev,
+            id: cp.id || prev.id,
+            name: cp.name || prev.name,
+            isVerified: Boolean(cp.isVerified),
+            verificationStatus: verStatus as any,
+          } : prev);
+          setInfluencers(prev => prev.map(inf =>
+            inf.id === cp.id ? { ...inf, isVerified: Boolean(cp.isVerified), verificationStatus: verStatus as any } : inf
+          ));
+        } else if (me.role === 'FAN' && me.fanProfile) {
+          setCurrentUser(prev => prev ? {
+            ...prev,
+            name: me.fanProfile.name || prev.name,
+            status: (me.status || 'ACTIVE').toLowerCase() as any,
+          } : prev);
+        }
+      })
+      .catch((err: any) => {
       const msg = (err?.message || '').toLowerCase();
       if (msg.includes('unauthorized') || msg.includes('token') || msg.includes('401') || msg.includes('expired')) {
         localStorage.removeItem('bms_access_token');
@@ -880,13 +908,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         i.email?.toLowerCase() === userObj.email?.toLowerCase()
       );
 
+      const dbVerStatus = creatorProfile.verificationStatus === 'APPROVED'
+        ? 'approved'
+        : creatorProfile.verificationStatus === 'REJECTED'
+          ? 'rejected'
+          : 'pending';
+
       const verifiedCreator: InfluencerProfile = existing ? {
         ...existing,
         id: userObj.profileId || existing.id,
         email: userObj.email || existing.email,
         name: creatorProfile.name || existing.name,
         fullName: creatorProfile.name || existing.fullName,
-        handle: `@${cleanHandle}`
+        handle: `@${cleanHandle}`,
+        isVerified: creatorProfile.isVerified ?? existing.isVerified,
+        verificationStatus: dbVerStatus as any,
+        bio: creatorProfile.bio ?? existing.bio,
+        category: creatorProfile.category || existing.category,
       } : {
         id: userObj.profileId || userObj.id || `inf-${Date.now()}`,
         name: creatorProfile.name || userObj.name || 'Creator',
@@ -904,7 +942,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         experienceYears: '2-4 years',
         bio: creatorProfile.bio || 'Verified content creator.',
         isVerified: creatorProfile.isVerified ?? true,
-        verificationStatus: (creatorProfile.verificationStatus || 'approved').toLowerCase() as any,
+        verificationStatus: (creatorProfile.verificationStatus === 'APPROVED'
+          ? 'approved'
+          : creatorProfile.verificationStatus === 'REJECTED'
+            ? 'rejected'
+            : 'pending') as any,
         dob: '1998-05-14',
         age: 26,
         rates: {
@@ -1210,12 +1252,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (isAuthenticated && currentRole === 'admin') {
       Promise.all([
         adminApi.getUsers().catch(() => null),
+        adminApi.getCreators().catch(() => null),
         adminApi.getBookings().catch(() => null),
         adminApi.getPayments().catch(() => null),
         adminApi.getSettings().catch(() => null),
         adminApi.getGrievances().catch(() => null),
         adminApi.getAuditLogs().catch(() => null),
-      ]).then(([uRes, bRes, pRes, sRes, gRes, aRes]) => {
+      ]).then(([uRes, cRes, bRes, pRes, sRes, gRes, aRes]) => {
         if (Array.isArray(uRes) && uRes.length > 0) {
           const mappedUsers = uRes
             .filter((u: any) => u.role === 'FAN')
@@ -1231,7 +1274,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               totalSpent: u.fanProfile?.totalSpent || 0,
               totalBookings: u.fanProfile?.bookingsCount || 0,
             }));
-          if (mappedUsers.length > 0) setUsers(mappedUsers);
+          setUsers(mappedUsers);
+        }
+        if (Array.isArray(cRes) && cRes.length > 0) {
+          const mappedCreators: InfluencerProfile[] = cRes.map((c: any) => {
+            const cat = c.category || 'Gaming';
+            const verStatus = c.verificationStatus === 'APPROVED'
+              ? 'approved'
+              : c.verificationStatus === 'REJECTED'
+                ? 'rejected'
+                : 'pending';
+            return {
+              id: c.id,
+              name: c.name,
+              fullName: c.name,
+              handle: c.handle?.startsWith('@') ? c.handle : `@${c.handle || 'creator'}`,
+              email: c.user?.email || '',
+              phone: c.user?.phone || '',
+              avatar: c.avatar || 'https://images.unsplash.com/photo-1566492031773-4f4e44671857?w=300&auto=format&fit=crop&q=80',
+              coverImage: c.coverImage || CATEGORY_COVERS[cat] || CATEGORY_COVERS.default,
+              category: cat,
+              bio: c.bio || '',
+              isVerified: Boolean(c.isVerified),
+              verificationStatus: verStatus,
+              dob: c.dob || '1998-05-14',
+              age: c.age || 26,
+              idDocUrl: c.idDocUrl || c.kycRecord?.idDocUrl || '',
+              idDocName: c.idDocName || c.kycRecord?.idDocName || 'Not submitted',
+              socialLinks: c.socialLinks || {},
+              gallery: [],
+              voiceCallEnabled: c.callPricing?.voiceEnabled ?? true,
+              videoCallEnabled: c.callPricing?.videoEnabled ?? true,
+              rates: {
+                voice10: c.callPricing?.voice10 ?? 199,
+                voice15: c.callPricing?.voice15 ?? 299,
+                voice30: c.callPricing?.voice30 ?? 549,
+                video10: c.callPricing?.video10 ?? 499,
+                video15: c.callPricing?.video15 ?? 699,
+                video30: c.callPricing?.video30 ?? 1299,
+              },
+              rating: c.rating || 5.0,
+              reviewCount: c.reviewCount || 0,
+              totalEarnings: c.wallet?.totalEarned ?? c.totalEarnings ?? 0,
+              todayEarnings: 0,
+              pendingBalance: c.wallet?.availableBalance ?? 0,
+              paidOutBalance: c.wallet?.withdrawnAmount ?? 0,
+              completedCallsCount: 0,
+              availability: {
+                days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+                timeSlots: ['04:00 PM', '05:30 PM', '07:00 PM'],
+                blockedDates: [],
+              },
+            };
+          });
+          setInfluencers(mappedCreators);
         }
         if (Array.isArray(bRes) && bRes.length > 0) {
           setBookings(bRes.map(mapBackendBookingToFrontend));
@@ -1705,52 +1801,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Payout request ${newPayout.payoutRef} for ₹${amount} submitted!`);
   };
 
-  const approveVerification = (influencerId: string) => {
-    setInfluencers(prev => prev.map(inf => {
-      if (inf.id === influencerId) {
-        return { ...inf, isVerified: true, verificationStatus: 'approved' };
+  const approveVerification = async (influencerId: string) => {
+    try {
+      await adminApi.verifyCreatorKyc(influencerId, 'APPROVED');
+      setInfluencers(prev => prev.map(inf => {
+        if (inf.id === influencerId) {
+          return { ...inf, isVerified: true, verificationStatus: 'approved' };
+        }
+        return inf;
+      }));
+      if (currentInfluencer?.id === influencerId) {
+        setCurrentInfluencer(prev => prev ? { ...prev, isVerified: true, verificationStatus: 'approved' } : prev);
       }
-      return inf;
-    }));
-    adminApi.verifyCreatorKyc(influencerId, 'APPROVED').catch(() => {});
-    addAuditLog('APPROVE_VERIFICATION', 'Influencer', influencerId, `Approved creator identity verification. Enabled paid booking status.`);
-    showToast('Creator verified and approved for bookings!');
+      addAuditLog('APPROVE_VERIFICATION', 'Influencer', influencerId, `Approved creator identity verification. Enabled paid booking status.`);
+      showToast('Creator verified and approved for bookings!');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to approve creator in database.');
+    }
   };
 
-  const rejectVerification = (influencerId: string, reason: string) => {
-    setInfluencers(prev => prev.map(inf => {
-      if (inf.id === influencerId) {
-        return { ...inf, isVerified: false, verificationStatus: 'rejected', rejectionReason: reason };
+  const rejectVerification = async (influencerId: string, reason: string) => {
+    try {
+      await adminApi.verifyCreatorKyc(influencerId, 'REJECTED', reason);
+      setInfluencers(prev => prev.map(inf => {
+        if (inf.id === influencerId) {
+          return { ...inf, isVerified: false, verificationStatus: 'rejected', rejectionReason: reason };
+        }
+        return inf;
+      }));
+      if (currentInfluencer?.id === influencerId) {
+        setCurrentInfluencer(prev => prev ? { ...prev, isVerified: false, verificationStatus: 'rejected', rejectionReason: reason } : prev);
       }
-      return inf;
-    }));
-    adminApi.verifyCreatorKyc(influencerId, 'REJECTED', reason).catch(() => {});
-    addAuditLog('REJECT_VERIFICATION', 'Influencer', influencerId, `Verification rejected: ${reason}`, reason);
-    showToast('Creator verification application rejected.');
+      addAuditLog('REJECT_VERIFICATION', 'Influencer', influencerId, `Verification rejected: ${reason}`, reason);
+      showToast('Creator verification application rejected.');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to reject creator in database.');
+    }
   };
 
-  const toggleUserStatus = (userId: string, action: 'activate' | 'suspend') => {
-    setUsers(prev => prev.map(u => {
-      if (u.id === userId) {
-        return { ...u, status: action === 'activate' ? 'active' : 'suspended' };
-      }
-      return u;
-    }));
-    adminApi.updateUserStatus(userId, action === 'activate' ? 'ACTIVE' : 'SUSPENDED').catch(() => {});
-    addAuditLog(action === 'activate' ? 'ACTIVATE_USER' : 'SUSPEND_USER', 'User', userId, `User account ${action}d by administrator.`);
-    showToast(`User account ${action}d.`);
+  const toggleUserStatus = async (userId: string, action: 'activate' | 'suspend') => {
+    try {
+      await adminApi.updateUserStatus(userId, action === 'activate' ? 'ACTIVE' : 'SUSPENDED');
+      setUsers(prev => prev.map(u => {
+        if (u.id === userId) {
+          return { ...u, status: action === 'activate' ? 'active' : 'suspended' };
+        }
+        return u;
+      }));
+      addAuditLog(action === 'activate' ? 'ACTIVATE_USER' : 'SUSPEND_USER', 'User', userId, `User account ${action}d by administrator.`);
+      showToast(`User account ${action}d.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update user status.');
+    }
   };
 
-  const toggleInfluencerStatus = (influencerId: string, action: 'activate' | 'suspend') => {
-    setInfluencers(prev => prev.map(inf => {
-      if (inf.id === influencerId) {
-        return { ...inf, isVerified: action === 'activate' };
-      }
-      return inf;
-    }));
-    adminApi.verifyCreatorKyc(influencerId, action === 'activate' ? 'APPROVED' : 'REJECTED', action === 'suspend' ? 'Suspended by admin' : undefined).catch(() => {});
-    addAuditLog(action === 'activate' ? 'ACTIVATE_INFLUENCER' : 'SUSPEND_INFLUENCER', 'Influencer', influencerId, `Creator account ${action}d.`);
-    showToast(`Creator account ${action}d.`);
+  const toggleInfluencerStatus = async (influencerId: string, action: 'activate' | 'suspend') => {
+    try {
+      await adminApi.verifyCreatorKyc(
+        influencerId,
+        action === 'activate' ? 'APPROVED' : 'REJECTED',
+        action === 'suspend' ? 'Suspended by admin' : undefined
+      );
+      setInfluencers(prev => prev.map(inf => {
+        if (inf.id === influencerId) {
+          return {
+            ...inf,
+            isVerified: action === 'activate',
+            verificationStatus: action === 'activate' ? 'approved' : 'rejected',
+          };
+        }
+        return inf;
+      }));
+      addAuditLog(action === 'activate' ? 'ACTIVATE_INFLUENCER' : 'SUSPEND_INFLUENCER', 'Influencer', influencerId, `Creator account ${action}d.`);
+      showToast(`Creator account ${action}d.`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to update creator status.');
+    }
   };
 
   const approvePayout = (payoutId: string) => {

@@ -10,7 +10,7 @@ const server = http.createServer(app);
 // Initialize Socket.IO with CORS
 const io = new Server(server, {
   cors: {
-    origin: [ENV.FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: ENV.NODE_ENV !== 'production' ? true : [ENV.FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
     credentials: true,
   },
   transports: ['websocket', 'polling'],

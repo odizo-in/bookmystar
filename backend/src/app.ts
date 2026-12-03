@@ -16,7 +16,7 @@ app.use(helmet());
 // CORS Configuration
 app.use(
   cors({
-    origin: [ENV.FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: ENV.NODE_ENV !== 'production' ? true : [ENV.FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-razorpay-signature'],

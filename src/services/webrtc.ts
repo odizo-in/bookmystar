@@ -40,6 +40,7 @@ export class WebRTCService {
   private isCameraOff = false;
   private facingMode: 'user' | 'environment' = 'user';
   private iceCandidatesQueue: RTCIceCandidateInit[] = [];
+  private isMakingOffer = false;
   private iceServers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -82,26 +83,27 @@ export class WebRTCService {
       this.localStream = await this.acquireUserMedia(isVideoCall);
       this.events.onLocalStream?.(this.localStream);
     } catch (mediaErr: any) {
-      console.warn('[WebRTC] Media permission denied or device not found:', mediaErr.message);
-      this.events.onError?.(
-        mediaErr.name === 'NotAllowedError'
-          ? 'Camera/Microphone permission was denied. Please allow access in browser settings.'
-          : 'Unable to access media devices: ' + mediaErr.message
-      );
+      console.warn('[WebRTC] Media permission/device unavailable:', mediaErr.message);
       // Attempt fallback to audio-only if video failed
-      if (isVideoCall) {
+      if (isVideoCall && navigator.mediaDevices?.getUserMedia) {
         try {
           this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
           this.events.onLocalStream?.(this.localStream);
           this.isCameraOff = true;
         } catch {
-          this.setStatus('failed');
-          return;
+          this.isCameraOff = true;
+          this.isMicMuted = true;
         }
       } else {
-        this.setStatus('failed');
-        return;
+        this.isCameraOff = true;
+        this.isMicMuted = true;
       }
+
+      this.events.onError?.(
+        mediaErr.name === 'NotAllowedError'
+          ? 'Camera/Mic permission denied. Joined in listen/chat mode.'
+          : mediaErr.message
+      );
     }
 
     this.setStatus('connecting');
@@ -115,7 +117,10 @@ export class WebRTCService {
 
   private async acquireUserMedia(isVideo: boolean): Promise<MediaStream> {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Your browser does not support WebRTC media capture.');
+      const insecureHint = typeof window !== 'undefined' && !window.isSecureContext
+        ? 'Camera/Mic requires http://localhost:3000 or HTTPS (unavailable on HTTP LAN IPs). Joined in listen/chat mode.'
+        : 'Camera/Mic unavailable in this browser. Joined in listen/chat mode.';
+      throw new Error(insecureHint);
     }
 
     const constraints: MediaStreamConstraints = {
@@ -170,6 +175,11 @@ export class WebRTCService {
           this.remoteStream.addTrack(event.track);
         }
       }
+      event.track.onunmute = () => {
+        if (this.remoteStream) {
+          this.events.onRemoteStream?.(this.remoteStream);
+        }
+      };
       this.events.onRemoteStream?.(this.remoteStream);
     };
 
@@ -236,7 +246,7 @@ export class WebRTCService {
   }
 
   private initSignalingSocket() {
-    const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || 'http://localhost:5000';
+    const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
     const token = localStorage.getItem('bms_access_token') || '';
 
     this.socket = io(`${socketUrl}/calls`, {
@@ -260,6 +270,11 @@ export class WebRTCService {
       this.socket?.emit('call:join', { roomName: this.roomName, bookingRef: this.booking?.bookingRef });
     });
 
+    this.socket.on('connect_error', (err) => {
+      console.error('[WebRTC Signaling] Socket connection error:', err.message);
+      this.events.onError?.(`Call signaling connection failed: ${err.message}`);
+    });
+
     // Both peers present: start WebRTC negotiation
     this.socket.on('call:ready', async () => {
       console.log('[WebRTC Signaling] Both peers ready in room:', this.roomName);
@@ -268,11 +283,8 @@ export class WebRTCService {
       }
     });
 
-    this.socket.on('call:peer-joined', async () => {
+    this.socket.on('call:peer-joined', () => {
       console.log('[WebRTC Signaling] Peer joined room:', this.roomName);
-      if (this.isInitiator) {
-        await this.createAndSendOffer();
-      }
     });
 
     // Remote SDP Offer received
@@ -280,6 +292,9 @@ export class WebRTCService {
       console.log('[WebRTC Signaling] Received call:offer');
       try {
         if (!this.pc) return;
+        if (this.pc.signalingState !== 'stable') {
+          await this.pc.setLocalDescription({ type: 'rollback' });
+        }
         await this.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
         await this.drainQueuedCandidates();
         const answer = await this.pc.createAnswer();
@@ -343,7 +358,8 @@ export class WebRTCService {
   }
 
   private async createAndSendOffer() {
-    if (!this.pc) return;
+    if (!this.pc || this.isMakingOffer || this.pc.signalingState !== 'stable') return;
+    this.isMakingOffer = true;
     try {
       console.log('[WebRTC] Creating SDP offer...');
       const offer = await this.pc.createOffer({
@@ -358,6 +374,8 @@ export class WebRTCService {
       });
     } catch (err: any) {
       console.error('[WebRTC] Error creating offer:', err);
+    } finally {
+      this.isMakingOffer = false;
     }
   }
 

@@ -8,8 +8,8 @@ const mockDataPath = path.join(__dirname, '../src/data/mockData.json');
 const rawData = fs.readFileSync(mockDataPath, 'utf8');
 const data = JSON.parse(rawData);
 
-const defaultPasswordHash = '$2a$10$o14RMBgEgx.rFJPJSo451e/6uFSrZ8iJM513WuaD1FHWjgfRcjmfi'; // Password@123
-const adminPasswordHash = '$2a$10$55AKc16LrYjw7Be6JgpxSuIZR9DKlAAlcuFDDd29uvcCJ5jEsIEl2'; // Admin@2026
+const defaultPasswordHash = '$2a$10$T/aRIVtJRBf2mbibvjOeou0an0mU9.ZrIqnmAT59XHWX7F6/XGzMq'; // Password@123
+const adminPasswordHash = '$2a$10$jS9KAEb.Ba/2BNApQgMC8.a7SW6FB4xLl76ElbU.jbvkppaK.YHMq'; // Admin@2026
 
 console.log('🚀 Seeding BookMyStar Database on MongoDB (localhost:27017/bookmystar)...');
 

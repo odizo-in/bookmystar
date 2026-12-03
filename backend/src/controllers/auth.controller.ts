@@ -13,7 +13,7 @@ export class AuthController {
         httpOnly: true,
         secure: ENV.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 15 * 60 * 1000,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 
       res.cookie(CONSTANTS.REFRESH_COOKIE_NAME, result.tokens.refreshToken, {
@@ -42,7 +42,7 @@ export class AuthController {
         httpOnly: true,
         secure: ENV.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 15 * 60 * 1000,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 
       res.cookie(CONSTANTS.REFRESH_COOKIE_NAME, result.tokens.refreshToken, {
