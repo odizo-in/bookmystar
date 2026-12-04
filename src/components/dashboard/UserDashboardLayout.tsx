@@ -202,11 +202,6 @@ export const UserDashboardLayout: React.FC = () => {
 
           {/* Right Header Badges & Actions */}
           <div className="flex items-center gap-3">
-
-            {/* Currency Pill */}
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-emerald-700">
-            </div>
-
             {/* Notifications Dropdown */}
             <div className="relative">
               <button
