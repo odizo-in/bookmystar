@@ -468,7 +468,7 @@ export const UserProfileSettings: React.FC = () => {
               <div id="personal-details-section" className="space-y-6">
                 <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-slate-100">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">Personal & Contact Information</h3>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Personal & Contact Information</h3>
                   </div>
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
                     KYC Verified
@@ -491,7 +491,6 @@ export const UserProfileSettings: React.FC = () => {
                         className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/10 text-xs font-semibold transition-all"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">This name will appear on official booking invoices and tax receipts.</p>
                   </div>
 
                   {/* Email Address */}
@@ -512,7 +511,6 @@ export const UserProfileSettings: React.FC = () => {
                         className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/10 text-xs font-semibold transition-all"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Meeting room calendar invites will be sent to this email.</p>
                   </div>
 
                   {/* Phone Number */}
@@ -534,7 +532,6 @@ export const UserProfileSettings: React.FC = () => {
                         className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/10 text-xs font-semibold transition-all"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Used for WhatsApp call room access links and OTP verification.</p>
                   </div>
 
                   {/* Default Currency */}
@@ -549,7 +546,6 @@ export const UserProfileSettings: React.FC = () => {
                         className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 text-xs font-medium cursor-not-allowed"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">Directly complies with RBI payment gateway settlement norms.</p>
                   </div>
 
                   {/* City */}
@@ -651,14 +647,14 @@ export const UserProfileSettings: React.FC = () => {
 
               {/* Change Password */}
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-6">
-                <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 overflow-x-auto no-scrollbar">
-                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <div className="p-1.5 sm:p-2.5 rounded-xl bg-brand-50 text-brand-600 shrink-0">
+                <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-slate-100">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-brand-50 text-brand-600 shrink-0">
                       <KeyRound className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <h3 className="text-[11px] sm:text-base font-extrabold text-slate-900 whitespace-nowrap">Account Password & Credentials</h3>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Account Password & Credentials</h3>
                   </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap shrink-0">
                     Last changed 42 days ago
                   </span>
                 </div>
@@ -727,12 +723,12 @@ export const UserProfileSettings: React.FC = () => {
 
               {/* Active Device Sessions */}
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-4">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-200/60">
-                  <h3 className="text-base font-extrabold text-slate-900">Active Device Sessions</h3>
+                <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-slate-200/60">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Active Device Sessions</h3>
                   <button
                     type="button"
                     onClick={() => showToast('All other sessions revoked successfully.')}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-700"
+                    className="text-xs font-bold text-rose-600 hover:text-rose-700 whitespace-nowrap shrink-0"
                   >
                     Sign Out Other Devices
                   </button>
@@ -740,37 +736,37 @@ export const UserProfileSettings: React.FC = () => {
 
                 <div className="space-y-3 text-xs">
 
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 shadow-2xs">
-                        <Laptop className="w-5 h-5 text-brand-600" />
+                  <div className="flex items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 shadow-2xs shrink-0">
+                        <Laptop className="w-4 h-4 sm:w-5 sm:h-5 text-brand-600" />
                       </div>
-                      <div>
-                        <div className="font-bold text-slate-900 flex items-center gap-2">
-                          <span>Windows 11 PC • Chrome 124</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-slate-900 flex items-center justify-between sm:justify-start gap-2">
+                          <span className="truncate sm:overflow-visible">Windows 11 PC • Chrome 124</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0">
                             Current Device
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Mumbai, India • IP 103.21.244.18 • Active now</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Mumbai, India • IP 103.21.244.18 • Active now</p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
-                        <Smartphone className="w-5 h-5 text-slate-500" />
+                  <div className="flex items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 shrink-0">
+                        <Smartphone className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500" />
                       </div>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="font-bold text-slate-800">iPhone 15 Pro • Safari Mobile</div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Mumbai, India • IP 103.21.244.20 • 3 hours ago</p>
+                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">Mumbai, India • IP 103.21.244.20 • 3 hours ago</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => showToast('Mobile session terminated.')}
-                      className="text-xs font-bold text-slate-400 hover:text-rose-600 transition-colors"
+                      className="text-xs font-bold text-slate-400 hover:text-rose-600 transition-colors whitespace-nowrap shrink-0"
                     >
                       Revoke
                     </button>
@@ -781,7 +777,7 @@ export const UserProfileSettings: React.FC = () => {
 
               {/* Data Privacy & Compliance */}
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-4">
-                <h3 className="text-base font-extrabold text-slate-900">Privacy, Compliance & Data Access</h3>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Privacy, Compliance & Data Access</h3>
                 <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
                   <div>
                     <div className="font-bold text-rose-900">Deactivate Fan Account</div>
@@ -920,7 +916,7 @@ export const UserProfileSettings: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">Payment & Escrow Transaction Ledger</h3>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">Payment & Escrow Transaction Ledger</h3>
                   </div>
 
                   {/* Status Tabs */}
