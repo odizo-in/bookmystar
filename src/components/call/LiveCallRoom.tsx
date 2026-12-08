@@ -701,6 +701,22 @@ export const LiveCallRoom: React.FC = () => {
             {/* Hidden Audio element for remote audio stream playback */}
             <audio ref={remoteAudioRef} autoPlay playsInline />
 
+            {/* Insecure HTTP LAN Warning Banner (Camera/Mic requires HTTPS on non-localhost devices) */}
+            {typeof window !== 'undefined' && !window.isSecureContext && (
+              <div className="absolute top-3 left-3 right-28 sm:right-52 z-30 p-3 rounded-xl bg-amber-500/95 text-slate-950 text-xs font-bold shadow-lg flex flex-wrap items-center justify-between gap-2">
+                <span>Camera/Mic requires HTTPS on LAN IPs.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = `https://${window.location.host}${window.location.pathname}${window.location.search}`;
+                  }}
+                  className="px-3 py-1 rounded-lg bg-slate-950 text-white text-[11px] font-extrabold cursor-pointer"
+                >
+                  Switch to HTTPS
+                </button>
+              </div>
+            )}
+
             {/* Mobile Autoplay Audio Unlock Prompt (shown only if browser blocked autoplay) */}
             {audioBlocked && (
               <button

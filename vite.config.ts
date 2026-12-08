@@ -9,7 +9,8 @@ const keyPath = path.resolve(__dirname, '.certs/dev-key.pem');
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const useHttps =
-    (mode === 'https' || process.env.VITE_HTTPS === 'true') &&
+    mode !== 'http' &&
+    process.env.VITE_HTTPS !== 'false' &&
     fs.existsSync(certPath) &&
     fs.existsSync(keyPath);
 
