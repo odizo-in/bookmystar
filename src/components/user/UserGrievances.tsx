@@ -91,7 +91,7 @@ export const UserGrievances: React.FC = () => {
 
         <button
           onClick={() => setShowNewModal(true)}
-          className="flex items-center gap-2 py-2 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white font-bold text-xs shadow-glow transition-all"
+          className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white font-bold text-xs shadow-glow transition-all"
         >
           <PlusCircle className="w-4 h-4" />
           <span>Open Support Ticket</span>
