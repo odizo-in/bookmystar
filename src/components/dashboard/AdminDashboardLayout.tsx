@@ -222,18 +222,22 @@ export const AdminDashboardLayout: React.FC = () => {
                     className="fixed inset-0 z-40 cursor-default"
                     onClick={() => setShowNotifDropdown(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-[320px] sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-soft-lg p-4 z-50 animate-fadeIn">
+                  <div className="fixed left-4 right-4 top-[4.5rem] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-soft-lg p-4 z-50 animate-fadeIn">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="text-xs font-bold text-slate-900">System Activity</span>
                       <span className="text-[10px] text-slate-400">{notifications.length} notices</span>
                     </div>
                     <div className="mt-2 space-y-2 max-h-64 overflow-y-auto">
-                      {notifications.slice(0, 4).map(n => (
-                        <div key={n.id} className="p-2 rounded-xl bg-slate-50 text-xs">
-                          <div className="font-semibold text-slate-900">{n.title}</div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{n.message}</p>
-                        </div>
-                      ))}
+                      {notifications.length === 0 ? (
+                        <p className="py-6 text-center text-[11px] text-slate-400">No system notices yet.</p>
+                      ) : (
+                        notifications.slice(0, 6).map(n => (
+                          <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                            <div className="font-semibold text-slate-900">{n.title}</div>
+                            <p className="text-[11px] text-slate-500 mt-0.5 break-words">{n.message}</p>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 </>

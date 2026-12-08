@@ -349,28 +349,28 @@ export const UserProfileSettings: React.FC = () => {
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-8 pt-6 border-t border-slate-100">
-            <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70">
-              <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">Total Bookings</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xl sm:text-2xl font-black text-slate-900">{userBookings.length}</span>
-                <span className="text-[10px] font-semibold text-brand-600">Lifetime</span>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-slate-100">
+            <div className="p-2.5 sm:p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70 min-w-0">
+              <span className="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 tracking-wider block truncate">Total Bookings</span>
+              <div className="flex items-baseline flex-wrap gap-1 sm:gap-2 mt-1">
+                <span className="text-base sm:text-2xl font-black text-slate-900">{userBookings.length}</span>
+                <span className="text-[9px] sm:text-[10px] font-semibold text-brand-600">Lifetime</span>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-              <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">Completed Sessions</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xl sm:text-2xl font-black text-emerald-600">{completedBookings.length}</span>
-                <span className="text-[10px] font-semibold text-slate-500">1-on-1 Calls</span>
+            <div className="p-2.5 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs hover:border-slate-300 transition-all min-w-0">
+              <span className="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 tracking-wider block truncate">Completed</span>
+              <div className="flex items-baseline flex-wrap gap-1 sm:gap-2 mt-1">
+                <span className="text-base sm:text-2xl font-black text-emerald-600">{completedBookings.length}</span>
+                <span className="text-[9px] sm:text-[10px] font-semibold text-slate-500">Calls</span>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs hover:border-slate-300 transition-all">
-              <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">Total Invested</span>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-xl sm:text-2xl font-black text-slate-900">₹{currentUser.totalSpent.toLocaleString('en-IN')}</span>
-                <span className="text-[10px] font-semibold text-slate-500">INR</span>
+            <div className="p-2.5 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 shadow-xs hover:border-slate-300 transition-all min-w-0">
+              <span className="text-[9px] sm:text-[10px] font-bold uppercase text-slate-400 tracking-wider block truncate">Total Invested</span>
+              <div className="flex items-baseline flex-wrap gap-1 sm:gap-2 mt-1">
+                <span className="text-base sm:text-2xl font-black text-slate-900 truncate">₹{currentUser.totalSpent.toLocaleString('en-IN')}</span>
+                <span className="text-[9px] sm:text-[10px] font-semibold text-slate-500">INR</span>
               </div>
             </div>
           </div>
@@ -384,12 +384,12 @@ export const UserProfileSettings: React.FC = () => {
 
         {/* Integrated Navigation Tabs Header */}
         <div className="p-2 sm:p-2.5 bg-slate-50/70 border-b border-slate-200/80">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-1 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+          <div className="flex lg:grid lg:grid-cols-5 items-center gap-1.5 p-1 rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto no-scrollbar">
 
             <button
               type="button"
               onClick={() => setActiveTab('personal')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'personal'
+              className={`shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'personal'
                 ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
@@ -401,7 +401,7 @@ export const UserProfileSettings: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('security')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'security'
+              className={`shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'security'
                 ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
@@ -413,7 +413,7 @@ export const UserProfileSettings: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'notifications'
+              className={`shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'notifications'
                 ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
@@ -425,7 +425,7 @@ export const UserProfileSettings: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('billing')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'billing'
+              className={`shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'billing'
                 ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
@@ -441,7 +441,7 @@ export const UserProfileSettings: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('favorites')}
-              className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'favorites'
+              className={`shrink-0 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${activeTab === 'favorites'
                 ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
@@ -466,11 +466,11 @@ export const UserProfileSettings: React.FC = () => {
 
               {/* Identity & Legal Information */}
               <div id="personal-details-section" className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-slate-100">
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900">Personal & Contact Information</h3>
                   </div>
-                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
                     KYC Verified
                   </span>
                 </div>
@@ -651,17 +651,14 @@ export const UserProfileSettings: React.FC = () => {
 
               {/* Change Password */}
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-brand-50 text-brand-600">
-                      <KeyRound className="w-5 h-5" />
+                <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 overflow-x-auto no-scrollbar">
+                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div className="p-1.5 sm:p-2.5 rounded-xl bg-brand-50 text-brand-600 shrink-0">
+                      <KeyRound className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-extrabold text-slate-900">Account Password & Credentials</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Protect your account with a high-entropy passphrase.</p>
-                    </div>
+                    <h3 className="text-[11px] sm:text-base font-extrabold text-slate-900 whitespace-nowrap">Account Password & Credentials</h3>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-400">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 whitespace-nowrap shrink-0">
                     Last changed 42 days ago
                   </span>
                 </div>
@@ -808,25 +805,22 @@ export const UserProfileSettings: React.FC = () => {
           {activeTab === 'notifications' && (
             <form onSubmit={handleSaveNotifications} className="space-y-6">
 
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-brand-50 text-brand-600">
-                    <Bell className="w-5 h-5" />
+              <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="p-2 sm:p-2.5 rounded-xl bg-brand-50 text-brand-600 shrink-0">
+                    <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900">Call Reminders & Communications</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Control how and when BookMyStar alerts you about upcoming sessions, invoices, and creators.</p>
-                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">Call Reminders & Communications</h3>
                 </div>
               </div>
 
               <div className="space-y-3 text-xs">
 
-                <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
-                  <div className="pr-4">
-                    <div className="font-bold text-slate-900 flex items-center gap-2">
+                <label className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-slate-900 flex items-center flex-wrap gap-1.5 sm:gap-2">
                       <span>WhatsApp Call Reminders & Live Link</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0">
                         Recommended
                       </span>
                     </div>
@@ -838,12 +832,12 @@ export const UserProfileSettings: React.FC = () => {
                     type="checkbox"
                     checked={notifState.whatsapp}
                     onChange={e => setNotifState({ ...notifState, whatsapp: e.target.checked })}
-                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer"
+                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer shrink-0"
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
-                  <div className="pr-4">
+                <label className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
+                  <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900">SMS Booking Confirmations & OTPs</div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       Receive instant SMS confirmation with Booking Reference code immediately upon payment clearance.
@@ -853,12 +847,12 @@ export const UserProfileSettings: React.FC = () => {
                     type="checkbox"
                     checked={notifState.sms}
                     onChange={e => setNotifState({ ...notifState, sms: e.target.checked })}
-                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer"
+                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer shrink-0"
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
-                  <div className="pr-4">
+                <label className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-50 hover:bg-slate-100/70 border border-slate-200/80 cursor-pointer transition-colors">
+                  <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900">Email Invoices & GST Tax Receipts</div>
                     <p className="text-[11px] text-slate-500 mt-1">
                       Automatically receive downloadable PDF tax invoices and payment receipts in your inbox.
@@ -868,7 +862,7 @@ export const UserProfileSettings: React.FC = () => {
                     type="checkbox"
                     checked={notifState.email}
                     onChange={e => setNotifState({ ...notifState, email: e.target.checked })}
-                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer"
+                    className="w-5 h-5 accent-brand-600 rounded cursor-pointer shrink-0"
                   />
                 </label>
 
@@ -927,15 +921,14 @@ export const UserProfileSettings: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900">Payment & Escrow Transaction Ledger</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Audit log of all booking disbursements, escrow holdings, and refunds.</p>
                   </div>
 
                   {/* Status Tabs */}
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 self-start sm:self-auto text-xs font-bold">
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 w-full sm:w-auto overflow-x-auto no-scrollbar text-xs font-bold">
                     <button
                       type="button"
                       onClick={() => setTxnStatusFilter('all')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${txnStatusFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${txnStatusFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
                         }`}
                     >
                       All ({userBookings.length})
@@ -943,7 +936,7 @@ export const UserProfileSettings: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTxnStatusFilter('success')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${txnStatusFilter === 'success' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${txnStatusFilter === 'success' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
                         }`}
                     >
                       Success
@@ -951,7 +944,7 @@ export const UserProfileSettings: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTxnStatusFilter('pending')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${txnStatusFilter === 'pending' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${txnStatusFilter === 'pending' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
                         }`}
                     >
                       In Escrow / Pending
@@ -959,7 +952,7 @@ export const UserProfileSettings: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTxnStatusFilter('refunded')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${txnStatusFilter === 'refunded' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${txnStatusFilter === 'refunded' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
                         }`}
                     >
                       Refunded
@@ -1070,7 +1063,6 @@ export const UserProfileSettings: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">Your Connected Creators</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Creators you have previously scheduled 1-on-1 sessions with. Quick-book your next interaction.</p>
                 </div>
 
                 <button
