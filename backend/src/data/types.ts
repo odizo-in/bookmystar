@@ -87,7 +87,6 @@ export interface BookingPreferencesConfig {
   minNoticeHours: number;
   maxAdvanceDays: number;
   bufferMinutes: number;
-  maxBookingsPerDay: number;
   allowedDurations: number[];
 }
 

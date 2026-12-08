@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { isBookingForInfluencer } from '../../utils/bookingUtils';
+import { callSignal } from '../../services/callSignal';
 import {
   Sparkles,
   LayoutDashboard,
@@ -18,7 +20,8 @@ import {
   User,
   FileText,
   Radio,
-  PhoneCall
+  PhoneCall,
+  PhoneOff
 } from 'lucide-react';
 
 // Child views
@@ -41,8 +44,25 @@ export const InfluencerDashboardLayout: React.FC = () => {
     notifications,
     showToast,
     incomingCall,
-    acceptIncomingCall
+    acceptIncomingCall,
+    declineIncomingCall
   } = useApp();
+
+  const hasMatchingIncomingCall = Boolean(
+    incomingCall && currentInfluencer && isBookingForInfluencer(incomingCall.booking, currentInfluencer)
+  );
+
+  // Play/stop ringtone globally across all Influencer Studio routes
+  useEffect(() => {
+    if (hasMatchingIncomingCall) {
+      callSignal.playRingtone();
+    } else {
+      callSignal.stopRingtone();
+    }
+    return () => {
+      callSignal.stopRingtone();
+    };
+  }, [hasMatchingIncomingCall, incomingCall?.booking.bookingRef]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
@@ -160,7 +180,7 @@ export const InfluencerDashboardLayout: React.FC = () => {
                     <span>{item.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {item.id === 'bookings' && incomingCall && incomingCall.booking.influencerId === currentInfluencer?.id && (
+                    {item.id === 'bookings' && hasMatchingIncomingCall && (
                       <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black animate-pulse shadow-sm shadow-emerald-500/30">
                         <Radio className="w-2.5 h-2.5 animate-spin" />
                         Calling
@@ -279,7 +299,7 @@ export const InfluencerDashboardLayout: React.FC = () => {
         </header>
 
         {/* Global Floating Incoming Call Bar for Influencer Portal */}
-        {incomingCall && incomingCall.booking.influencerId === currentInfluencer?.id && currentPath !== '/influencer/bookings' && (
+        {hasMatchingIncomingCall && incomingCall && currentPath !== '/influencer/bookings' && (
           <div className="mx-4 sm:mx-8 mt-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-900 text-white shadow-xl shadow-emerald-500/20 border-2 border-emerald-400 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-slideDown">
             <div className="flex items-center gap-3.5">
               <div className="relative">
@@ -303,12 +323,19 @@ export const InfluencerDashboardLayout: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 self-end sm:self-center">
+            <div className="flex items-center gap-2.5 self-end sm:self-center flex-wrap">
               <button
                 onClick={() => navigate('/influencer/bookings')}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition-all cursor-pointer"
               >
                 Go to Fan Bookings
+              </button>
+              <button
+                onClick={() => declineIncomingCall(incomingCall.booking, 'Creator declined call.')}
+                className="px-4 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-bold border border-rose-400/50 transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <PhoneOff className="w-3.5 h-3.5" />
+                <span>Decline</span>
               </button>
               <button
                 onClick={() => acceptIncomingCall(incomingCall.booking)}

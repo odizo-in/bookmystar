@@ -1,5 +1,5 @@
-import { prisma } from '../config/prisma';
-import { VerificationStatus } from '../config/prisma';
+import { prisma, VerificationStatus } from '../config/prisma';
+import { getMongoDb, ObjectId } from '../config/mongoDirect';
 
 export class CreatorService {
   /**
@@ -22,19 +22,27 @@ export class CreatorService {
     if (data.dob) updateData.dob = data.dob;
     if (data.age) updateData.age = data.age;
 
-    return await prisma.creatorProfile.update({
+    const mongoDb = await getMongoDb();
+    const creatorObjId = new ObjectId(creatorId);
+    const now = new Date();
+
+    if (Object.keys(updateData).length > 0) {
+      await mongoDb.collection('CreatorProfile').updateOne(
+        { _id: creatorObjId },
+        { $set: { ...updateData, updatedAt: now } }
+      );
+    }
+
+    if (data.social) {
+      await mongoDb.collection('SocialLinks').updateOne(
+        { creatorId: creatorObjId },
+        { $set: { ...data.social, updatedAt: now }, $setOnInsert: { creatorId: creatorObjId, createdAt: now } },
+        { upsert: true }
+      );
+    }
+
+    return await prisma.creatorProfile.findUnique({
       where: { id: creatorId },
-      data: {
-        ...updateData,
-        ...(data.social && {
-          socialLinks: {
-            upsert: {
-              create: data.social,
-              update: data.social,
-            },
-          },
-        }),
-      },
       include: {
         socialLinks: true,
         callPricing: true,
@@ -46,14 +54,16 @@ export class CreatorService {
    * Update Call Pricing
    */
   async updatePricing(creatorId: string, pricingData: any) {
-    return await prisma.callPricing.upsert({
-      where: { creatorId },
-      create: {
-        creatorId,
-        ...pricingData,
-      },
-      update: pricingData,
-    });
+    const mongoDb = await getMongoDb();
+    const creatorObjId = new ObjectId(creatorId);
+    const now = new Date();
+
+    await mongoDb.collection('CallPricing').updateOne(
+      { creatorId: creatorObjId },
+      { $set: { ...pricingData, updatedAt: now }, $setOnInsert: { creatorId: creatorObjId, createdAt: now } },
+      { upsert: true }
+    );
+    return await mongoDb.collection('CallPricing').findOne({ creatorId: creatorObjId });
   }
 
   /**
@@ -65,25 +75,25 @@ export class CreatorService {
     endTime: string;
     isActive: boolean;
   }>) {
-    await prisma.creatorAvailability.deleteMany({
-      where: { creatorId },
-    });
+    const mongoDb = await getMongoDb();
+    const creatorObjId = new ObjectId(creatorId);
+    const now = new Date();
 
-    const created = await Promise.all(
-      slots.map((s) =>
-        prisma.creatorAvailability.create({
-          data: {
-            creatorId,
-            dayOfWeek: s.dayOfWeek,
-            startTime: s.startTime,
-            endTime: s.endTime,
-            isActive: s.isActive,
-          },
-        })
-      )
-    );
-
-    return created;
+    await mongoDb.collection('CreatorAvailability').deleteMany({ creatorId: creatorObjId });
+    if (slots.length > 0) {
+      const docs = slots.map((s) => ({
+        creatorId: creatorObjId,
+        dayOfWeek: s.dayOfWeek,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        isActive: s.isActive,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      await mongoDb.collection('CreatorAvailability').insertMany(docs);
+      return docs;
+    }
+    return [];
   }
 
   /**
@@ -94,59 +104,73 @@ export class CreatorService {
     idDocUrl: string;
     idDocName: string;
   }) {
-    const kyc = await prisma.creatorKYC.upsert({
-      where: { creatorId },
-      create: {
-        creatorId,
-        idDocType: docData.idDocType,
-        idDocUrl: docData.idDocUrl,
-        idDocName: docData.idDocName,
-        status: VerificationStatus.PENDING,
-      },
-      update: {
-        idDocType: docData.idDocType,
-        idDocUrl: docData.idDocUrl,
-        idDocName: docData.idDocName,
-        status: VerificationStatus.PENDING,
-        rejectionReason: null,
-        submittedAt: new Date(),
-      },
-    });
+    const mongoDb = await getMongoDb();
+    const creatorObjId = new ObjectId(creatorId);
+    const now = new Date();
 
-    await prisma.creatorProfile.update({
-      where: { id: creatorId },
-      data: {
-        verificationStatus: VerificationStatus.PENDING,
-        idDocName: docData.idDocName,
-        idDocUrl: docData.idDocUrl,
+    await mongoDb.collection('CreatorKYC').updateOne(
+      { creatorId: creatorObjId },
+      {
+        $set: {
+          idDocType: docData.idDocType,
+          idDocUrl: docData.idDocUrl,
+          idDocName: docData.idDocName,
+          status: VerificationStatus.PENDING,
+          rejectionReason: null,
+          submittedAt: now,
+          updatedAt: now,
+        },
+        $setOnInsert: { creatorId: creatorObjId, createdAt: now },
       },
-    });
+      { upsert: true }
+    );
 
-    return kyc;
+    await mongoDb.collection('CreatorProfile').updateOne(
+      { _id: creatorObjId },
+      {
+        $set: {
+          verificationStatus: VerificationStatus.PENDING,
+          idDocName: docData.idDocName,
+          idDocUrl: docData.idDocUrl,
+          updatedAt: now,
+        },
+      }
+    );
+
+    return await mongoDb.collection('CreatorKYC').findOne({ creatorId: creatorObjId });
   }
 
   /**
    * Add portfolio media item
    */
   async addMedia(creatorId: string, data: { title: string; description?: string; url: string; type: 'IMAGE' | 'VIDEO' }) {
-    return await prisma.creatorMedia.create({
-      data: {
-        creatorId,
-        title: data.title,
-        description: data.description,
-        url: data.url,
-        type: data.type,
-      },
-    });
+    const mongoDb = await getMongoDb();
+    const now = new Date();
+    const doc = {
+      creatorId: new ObjectId(creatorId),
+      title: data.title,
+      description: data.description || '',
+      url: data.url,
+      type: data.type,
+      isVisible: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const res = await mongoDb.collection('CreatorMedia').insertOne(doc);
+    return { id: res.insertedId.toString(), ...doc };
   }
 
   /**
    * Delete portfolio media item
    */
   async deleteMedia(creatorId: string, mediaId: string) {
-    await prisma.creatorMedia.deleteMany({
-      where: { id: mediaId, creatorId },
-    });
+    const mongoDb = await getMongoDb();
+    if (/^[0-9a-fA-F]{24}$/.test(mediaId)) {
+      await mongoDb.collection('CreatorMedia').deleteMany({
+        _id: new ObjectId(mediaId),
+        creatorId: new ObjectId(creatorId),
+      });
+    }
     return { deleted: true };
   }
 

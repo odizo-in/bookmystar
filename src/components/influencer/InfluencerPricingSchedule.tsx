@@ -253,7 +253,6 @@ export const InfluencerPricingSchedule: React.FC = () => {
       minNoticeHours: 2,
       maxAdvanceDays: 30,
       bufferMinutes: 10,
-      maxBookingsPerDay: 8,
       allowedDurations: [15, 30, 45, 60]
     }
   );
@@ -768,7 +767,6 @@ export const InfluencerPricingSchedule: React.FC = () => {
       minNoticeHours: 2,
       maxAdvanceDays: 30,
       bufferMinutes: 10,
-      maxBookingsPerDay: 8,
       allowedDurations: [15, 30, 45, 60]
     });
     setCustomOverrides(currentInfluencer.availability?.customDateOverrides || {});

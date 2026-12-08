@@ -1,6 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env';
+import { getMongoDb, ObjectId } from '../config/mongoDirect';
 import { callService } from '../services/call.service';
 
 interface CallParticipant {
@@ -43,8 +44,8 @@ export const setupCallSockets = (io: Server) => {
   const callNamespace = io.of('/calls');
   globalCallNamespace = callNamespace;
 
-  // Enforce JWT authentication on /calls namespace
-  callNamespace.use((socket, next) => {
+  // Enforce JWT authentication & booking room authorization on /calls namespace
+  callNamespace.use(async (socket, next) => {
     const auth = socket.handshake.auth || {};
     const token = auth.token || socket.handshake.headers?.token;
     if (!token) {
@@ -53,17 +54,59 @@ export const setupCallSockets = (io: Server) => {
 
     try {
       const decoded = jwt.verify(token as string, ENV.JWT.ACCESS_SECRET) as any;
+      const userId = decoded.id || decoded.userId;
+      const influencerId = decoded.profileId;
+      const role = decoded.role ? String(decoded.role).toLowerCase() : 'fan';
+
+      let verifiedRoomName: string | undefined;
+      let verifiedBookingRef: string | undefined;
+      let verifiedDurationMinutes = 15;
+
+      if (auth.roomName || auth.bookingRef) {
+        if (auth.callToken) {
+          const decodedCall = jwt.verify(String(auth.callToken), ENV.JWT.ACCESS_SECRET) as any;
+          if (decodedCall.userId !== userId && role !== 'admin') {
+            return next(new Error('Unauthorized: callToken does not match authenticated user'));
+          }
+          verifiedRoomName = decodedCall.roomName;
+          verifiedBookingRef = decodedCall.bookingRef;
+          verifiedDurationMinutes = Number(decodedCall.durationMinutes) || 15;
+        } else if (auth.bookingRef) {
+          const mongoDb = await getMongoDb();
+          const booking = await mongoDb.collection('Booking').findOne({ bookingRef: String(auth.bookingRef) });
+          if (!booking) {
+            return next(new Error('Unauthorized: booking not found'));
+          }
+          const [fan, creator] = await Promise.all([
+            booking.fanId ? mongoDb.collection('FanProfile').findOne({ _id: new ObjectId(booking.fanId) }) : null,
+            booking.creatorId ? mongoDb.collection('CreatorProfile').findOne({ _id: new ObjectId(booking.creatorId) }) : null,
+          ]);
+          const isParticipant = fan?.userId?.toString() === userId || creator?.userId?.toString() === userId || role === 'admin';
+          if (!isParticipant) {
+            return next(new Error('Unauthorized: you are not a participant in this booking'));
+          }
+          if (!['CONFIRMED', 'ACCEPTED'].includes(booking.bookingStatus)) {
+            return next(new Error(`Cannot join call. Booking status is ${booking.bookingStatus}`));
+          }
+          verifiedRoomName = `room-${booking.bookingRef.toLowerCase()}`;
+          verifiedBookingRef = booking.bookingRef;
+          verifiedDurationMinutes = booking.durationMinutes || 15;
+        } else {
+          return next(new Error('Booking reference or callToken required to join a call room'));
+        }
+      }
+
       socket.data.user = {
-        userId: decoded.id || decoded.userId,
-        influencerId: decoded.profileId,
-        role: decoded.role ? String(decoded.role).toLowerCase() : 'fan',
-        roomName: auth.roomName,
-        bookingRef: auth.bookingRef,
-        durationMinutes: auth.durationMinutes || 15,
+        userId,
+        influencerId,
+        role,
+        roomName: verifiedRoomName,
+        bookingRef: verifiedBookingRef,
+        durationMinutes: verifiedDurationMinutes,
       };
       next();
-    } catch {
-      next(new Error('Invalid or expired /calls authentication token'));
+    } catch (err: any) {
+      next(new Error(err?.message || 'Invalid or expired /calls authentication token'));
     }
   });
 
@@ -98,7 +141,7 @@ export const setupCallSockets = (io: Server) => {
 
     // Real-time call signaling across targeted participants
     socket.on('call:initiate', (payload: { booking: any; initiatedAt?: number }) => {
-      const targetInfId = payload.booking?.influencerId;
+      const targetInfId = payload.booking?.influencerId || payload.booking?.creatorId;
       if (targetInfId) {
         socket.to(`influencer:${targetInfId}`).emit('call:incoming', payload);
         socket.to(`creator:${targetInfId}`).emit('call:incoming', payload);
@@ -106,7 +149,7 @@ export const setupCallSockets = (io: Server) => {
     });
 
     socket.on('call:accept', (payload: { bookingRef: string; booking?: any }) => {
-      const targetUserId = payload.booking?.userId;
+      const targetUserId = payload.booking?.userId || payload.booking?.fanId;
       if (targetUserId) {
         socket.to(`user:${targetUserId}`).emit('call:accepted', payload);
       }
@@ -116,7 +159,7 @@ export const setupCallSockets = (io: Server) => {
     });
 
     socket.on('call:decline', (payload: { bookingRef: string; booking?: any; reason?: string }) => {
-      const targetUserId = payload.booking?.userId;
+      const targetUserId = payload.booking?.userId || payload.booking?.fanId;
       if (targetUserId) {
         socket.to(`user:${targetUserId}`).emit('call:declined', payload);
       }
@@ -126,7 +169,7 @@ export const setupCallSockets = (io: Server) => {
     });
 
     socket.on('call:cancel', (payload: { bookingRef: string; booking?: any }) => {
-      const targetInfId = payload.booking?.influencerId;
+      const targetInfId = payload.booking?.influencerId || payload.booking?.creatorId;
       if (targetInfId) {
         socket.to(`influencer:${targetInfId}`).emit('call:cancelled', payload);
         socket.to(`creator:${targetInfId}`).emit('call:cancelled', payload);
@@ -137,7 +180,7 @@ export const setupCallSockets = (io: Server) => {
     });
 
     socket.on('booking:created', (payload: { booking: any }) => {
-      const targetInfId = payload.booking?.influencerId;
+      const targetInfId = payload.booking?.influencerId || payload.booking?.creatorId;
       if (targetInfId) {
         socket.to(`influencer:${targetInfId}`).emit('booking:created', payload);
         socket.to(`creator:${targetInfId}`).emit('booking:created', payload);
@@ -254,16 +297,16 @@ export const setupCallSockets = (io: Server) => {
 
             activeRooms.delete(roomName);
           }, totalDurationSec * 1000);
+        } else {
+          // Resync remaining duration for a reconnecting/late-joining participant
+          const elapsed = Math.floor((Date.now() - room!.callStartedAt.getTime()) / 1000);
+          const remaining = Math.max(1, room!.durationMinutes * 60 - elapsed);
+          socket.emit('call:started', {
+            startedAt: room!.callStartedAt.toISOString(),
+            durationSeconds: remaining,
+          });
         }
       }
-    });
-
-    // Auto-fire call:joined on connection (call:ready is emitted in call:join once client listeners are ready)
-    socket.emit('call:joined', {
-      roomName,
-      bookingRef,
-      peerCount: room.participants.size,
-      durationMinutes: room.durationMinutes,
     });
 
     // ================= 2. WEBRTC SIGNALING: OFFER =================
@@ -357,7 +400,10 @@ export const setupCallSockets = (io: Server) => {
     // ================= 7. CALL:END =================
     socket.on('call:end', async (data: { reason?: string; durationSec?: number }) => {
       console.log(`[Call Socket] User ${user.userId} ended call in room: ${roomName}`);
-      const actualDuration = data.durationSec || (room?.callStartedAt ? Math.round((Date.now() - room.callStartedAt.getTime()) / 1000) : 0);
+      const serverElapsed = room?.callStartedAt
+        ? Math.max(0, Math.round((Date.now() - room.callStartedAt.getTime()) / 1000))
+        : 0;
+      const actualDuration = serverElapsed > 0 ? serverElapsed : Math.min(Number(data?.durationSec) || 0, (room?.durationMinutes || 15) * 60);
 
       socket.to(roomName).emit('call:ended', {
         by: user.userId,
@@ -367,10 +413,12 @@ export const setupCallSockets = (io: Server) => {
 
       if (room?.timerHandle) clearTimeout(room.timerHandle);
 
-      try {
-        await callService.endCallSession(roomName, actualDuration, data.reason || 'NORMAL_COMPLETION');
-      } catch (err) {
-        console.warn('[Call Socket] Error concluding session on call:end:', (err as Error).message);
+      if (actualDuration > 0 || room?.callStartedAt) {
+        try {
+          await callService.endCallSession(roomName, actualDuration, data.reason || 'NORMAL_COMPLETION');
+        } catch (err) {
+          console.warn('[Call Socket] Error concluding session on call:end:', (err as Error).message);
+        }
       }
 
       activeRooms.delete(roomName);
@@ -379,6 +427,14 @@ export const setupCallSockets = (io: Server) => {
     // ================= 8. CALL:RECONNECT =================
     socket.on('call:reconnect', () => {
       console.log(`[Call Socket] User ${user.userId} requested reconnect in room: ${roomName}`);
+      if (room?.callStartedAt) {
+        const elapsed = Math.floor((Date.now() - room.callStartedAt.getTime()) / 1000);
+        const remaining = Math.max(1, room.durationMinutes * 60 - elapsed);
+        socket.emit('call:started', {
+          startedAt: room.callStartedAt.toISOString(),
+          durationSeconds: remaining,
+        });
+      }
       socket.to(roomName).emit('call:reconnected', {
         peerId: socket.id,
         userId: user.userId,

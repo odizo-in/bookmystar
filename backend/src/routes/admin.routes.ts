@@ -14,7 +14,7 @@ const settingsSchema = z.object({ body: z.object({ commissionRatePercent: z.numb
 const moderateReviewSchema = z.object({ body: z.object({ isHidden: z.boolean(), actionReason: z.string().optional() }) });
 const announcementSchema = z.object({ body: z.object({ title: z.string().min(1), message: z.string().min(1), targetAudience: z.string().default('ALL') }) });
 const refundSchema = z.object({ body: z.object({ reason: z.string().min(1) }) });
-const grievanceStatusSchema = z.object({ body: z.object({ status: z.enum(['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED']), internalNotes: z.string().optional() }) });
+const grievanceStatusSchema = z.object({ body: z.object({ status: z.enum(['OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED', 'DISMISSED']), internalNotes: z.string().optional() }) });
 const staffSchema = z.object({ body: z.object({ email: z.string().email(), password: z.string().min(6) }) });
 
 router.use(authenticateJwt);

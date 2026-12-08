@@ -104,7 +104,7 @@ export class AdminService {
       ];
     }
 
-    return await prisma.user.findMany({
+    const users = await prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -112,6 +112,7 @@ export class AdminService {
         creatorProfile: true,
       },
     });
+    return users.map(({ passwordHash: _ph, ...safeUser }) => safeUser);
   }
 
   /**

@@ -147,21 +147,6 @@ export class BookingService {
       };
     }
 
-    // 4. Default fallback: return first verified creator
-    const fallback = await mongoDb.collection('CreatorProfile').findOne({ isVerified: true }) ||
-                     await mongoDb.collection('CreatorProfile').findOne({});
-    if (fallback) {
-      return {
-        id: fallback._id.toString(),
-        userId: fallback.userId?.toString(),
-        name: fallback.name,
-        handle: fallback.handle,
-        avatar: fallback.avatar,
-        category: fallback.category || 'General',
-        callPricing: fallback.callPricing,
-      };
-    }
-
     return null;
   }
 
@@ -360,11 +345,22 @@ export class BookingService {
       // Fallback order ID when Razorpay test credentials are not configured
     }
 
-    // 4. Create Booking record directly in MongoDB (paymentStatus HELD until verified)
+    // 4. Prevent double-booking of the exact same time slot (unlimited bookings per day allowed)
     const mongoDb = await getMongoDb();
     const bookingObjectId = new ObjectId();
     const fanObjectId = new ObjectId(fan.id);
     const creatorObjectId = new ObjectId(creator.id);
+
+    const existingSlotBooking = await mongoDb.collection('Booking').findOne({
+      creatorId: creatorObjectId,
+      scheduledDate: data.scheduledDate,
+      scheduledTime: data.scheduledTime,
+      bookingStatus: { $nin: ['CANCELLED', 'REJECTED', 'REFUNDED'] },
+    });
+    if (existingSlotBooking) {
+      throw new Error('This time slot has already been booked. Please choose another available slot.');
+    }
+
     const now = new Date();
 
     const bookingDoc = {

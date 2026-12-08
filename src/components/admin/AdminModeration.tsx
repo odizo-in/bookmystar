@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { adminApi } from '../../services/api';
 import {
   ShieldAlert,
   Star,
@@ -172,6 +173,7 @@ export const AdminModeration: React.FC = () => {
                   <span className="text-slate-500">{item.uploadedAt}</span>
                   <button
                     onClick={() => {
+                      adminApi.moderateMedia(item.id, false).catch(() => {});
                       deleteGalleryItem(item.creatorId, item.id);
                       showToast('Media taken down due to policy moderation.');
                     }}

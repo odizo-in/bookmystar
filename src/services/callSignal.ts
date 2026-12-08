@@ -30,6 +30,10 @@ class CallSignalManager {
   private isRinging = false;
   private isMuted = false;
   private currentInfluencerId: string | null = null;
+  private currentUserId: string | null = null;
+  private currentRole: string | null = null;
+  private currentToken: string = '';
+  private pendingSocketEmits: Array<{ event: string; payload: any }> = [];
 
   constructor() {
     this.initBroadcastChannel();
@@ -88,26 +92,70 @@ class CallSignalManager {
 
   // 3. Connect to Backend Socket.IO on /calls
   public connectSocket(influencerId?: string, userId?: string, role?: string) {
-    if (this.socket?.connected) {
-      if (influencerId && influencerId !== this.currentInfluencerId) {
-        this.currentInfluencerId = influencerId;
-        this.socket.emit('call:subscribe-creator', { influencerId });
+    const token = typeof window !== 'undefined' ? localStorage.getItem('bms_access_token') || '' : '';
+
+    // Do not attempt unauthenticated connection before login
+    if (!token) {
+      if (this.socket) {
+        try {
+          this.socket.removeAllListeners();
+          this.socket.disconnect();
+        } catch {}
+        this.socket = null;
+      }
+      this.currentToken = '';
+      this.currentUserId = null;
+      this.currentInfluencerId = null;
+      this.currentRole = null;
+      return;
+    }
+
+    const nextInfluencerId = influencerId || null;
+    const nextUserId = userId || null;
+    const nextRole = role || (influencerId ? 'influencer' : 'user');
+
+    // Reuse existing healthy socket only if auth token & identity are unchanged
+    if (
+      this.socket &&
+      this.currentToken === token &&
+      this.currentUserId === nextUserId &&
+      this.currentRole === nextRole
+    ) {
+      if (nextInfluencerId && nextInfluencerId !== this.currentInfluencerId) {
+        this.currentInfluencerId = nextInfluencerId;
+        if (this.socket.connected) {
+          this.socket.emit('call:subscribe-creator', { influencerId: nextInfluencerId });
+        }
+      }
+      if (!this.socket.connected && !this.socket.active) {
+        this.socket.connect();
       }
       return;
     }
 
-    this.currentInfluencerId = influencerId || null;
+    // Tear down stale/unauthenticated/previous-user socket before reconnecting
+    if (this.socket) {
+      try {
+        this.socket.removeAllListeners();
+        this.socket.disconnect();
+      } catch {}
+      this.socket = null;
+    }
+
+    this.currentToken = token;
+    this.currentInfluencerId = nextInfluencerId;
+    this.currentUserId = nextUserId;
+    this.currentRole = nextRole;
 
     try {
       const socketUrl = (import.meta as any).env?.VITE_BACKEND_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
-      const token = typeof window !== 'undefined' ? localStorage.getItem('bms_access_token') || '' : '';
       this.socket = io(`${socketUrl}/calls`, {
         transports: ['websocket', 'polling'],
         auth: {
           token,
-          influencerId,
-          userId,
-          role: role || (influencerId ? 'influencer' : 'user'),
+          influencerId: nextInfluencerId || undefined,
+          userId: nextUserId || undefined,
+          role: nextRole,
         },
         reconnection: true,
         reconnectionAttempts: 10,
@@ -118,6 +166,12 @@ class CallSignalManager {
         console.log('[CallSignal] Connected to call socket signaling server');
         if (this.currentInfluencerId) {
           this.socket?.emit('call:subscribe-creator', { influencerId: this.currentInfluencerId });
+        }
+        while (this.pendingSocketEmits.length > 0) {
+          const item = this.pendingSocketEmits.shift();
+          if (item) {
+            this.socket?.emit(item.event, item.payload);
+          }
         }
       });
 
@@ -168,9 +222,22 @@ class CallSignalManager {
       localStorage.setItem('bms_call_action', JSON.stringify({ bookingRef: booking.bookingRef, action: 'ringing' }));
     } catch { }
 
-    // 3. Socket.IO to backend
+    // 3. Socket.IO to backend (queue if still connecting)
+    this.emitOrQueue('call:initiate', { booking, initiatedAt: payload.initiatedAt });
+  }
+
+  private emitOrQueue(event: string, payload: any) {
     if (this.socket?.connected) {
-      this.socket.emit('call:initiate', { booking, initiatedAt: payload.initiatedAt });
+      this.socket.emit(event, payload);
+      return;
+    }
+    this.pendingSocketEmits.push({ event, payload });
+    if (!this.socket) {
+      this.connectSocket(
+        this.currentInfluencerId || undefined,
+        this.currentUserId || undefined,
+        this.currentRole || undefined
+      );
     }
   }
 
@@ -194,9 +261,7 @@ class CallSignalManager {
     } catch { }
 
     // 3. Socket.IO
-    if (this.socket?.connected) {
-      this.socket.emit('call:accept', { bookingRef: booking.bookingRef, booking });
-    }
+    this.emitOrQueue('call:accept', { bookingRef: booking.bookingRef, booking });
   }
 
   // Influencer declines the call
@@ -224,13 +289,11 @@ class CallSignalManager {
     } catch { }
 
     // 3. Socket.IO
-    if (this.socket?.connected) {
-      this.socket.emit('call:decline', { bookingRef: booking.bookingRef, reason });
-    }
+    this.emitOrQueue('call:decline', { bookingRef: booking.bookingRef, booking, reason });
   }
 
   // Fan cancels call before influencer answers
-  public cancelCall(bookingRef: string) {
+  public cancelCall(bookingRef: string, booking?: Booking) {
     this.stopRingtone();
 
     // 1. BroadcastChannel
@@ -249,9 +312,7 @@ class CallSignalManager {
     } catch { }
 
     // 3. Socket.IO
-    if (this.socket?.connected) {
-      this.socket.emit('call:cancel', { bookingRef });
-    }
+    this.emitOrQueue('call:cancel', { bookingRef, booking });
   }
 
   // Check if there is an active incoming call in localStorage on load

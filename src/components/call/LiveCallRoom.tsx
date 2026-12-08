@@ -25,11 +25,13 @@ import {
 } from 'lucide-react';
 
 export const LiveCallRoom: React.FC = () => {
-  const { activeCall, endCall, addReview, submitGrievance, showToast } = useApp();
+  const { activeCall, endCall, addReview, submitGrievance, showToast, refreshBookings } = useApp();
 
   const [callStatus, setCallStatus] = useState<'ringing' | 'connected' | 'declined'>(
     activeCall?.isInfluencerPerspective ? 'connected' : 'ringing'
   );
+  const callStatusRef = useRef(callStatus);
+  callStatusRef.current = callStatus;
   const [declineReason, setDeclineReason] = useState<string>('');
 
   const [isMicMuted, setIsMicMuted] = useState(false);
@@ -143,10 +145,17 @@ export const LiveCallRoom: React.FC = () => {
       },
       onCallTimeout: (msg) => {
         showToast(msg || 'Call duration limit reached. Session concluding.');
-        setShowReviewModal(true);
+        webrtc.leaveCall(false);
+        refreshBookings?.().catch(() => {});
+        if (!isInfluencerPerspective) {
+          setShowReviewModal(true);
+        } else {
+          endCall();
+        }
       },
       onPeerEnded: () => {
-        webrtc.leaveCall();
+        webrtc.leaveCall(false);
+        refreshBookings?.().catch(() => {});
         showToast('Call ended by participant.');
         if (!isInfluencerPerspective) {
           setShowReviewModal(true);
@@ -167,7 +176,7 @@ export const LiveCallRoom: React.FC = () => {
     callApi.getToken(booking.bookingRef)
       .then((res: any) => {
         if (!cancelled) {
-          webrtc.joinCall(booking, isInfluencerPerspective, res?.iceServers);
+          webrtc.joinCall(booking, isInfluencerPerspective, res?.iceServers, res?.callToken);
         }
       })
       .catch(() => {
@@ -178,7 +187,7 @@ export const LiveCallRoom: React.FC = () => {
 
     return () => {
       cancelled = true;
-      webrtc.leaveCall();
+      webrtc.leaveCall(callStatusRef.current === 'connected');
       webrtcRef.current = null;
     };
   }, [booking?.bookingRef, isInfluencerPerspective]);
@@ -228,6 +237,7 @@ export const LiveCallRoom: React.FC = () => {
         } else if (action === 'declined') {
           setCallStatus('declined');
           setDeclineReason(reason || 'Creator is currently busy.');
+          webrtcRef.current?.leaveCall(false);
         }
       }
     });
@@ -236,6 +246,15 @@ export const LiveCallRoom: React.FC = () => {
       unsub();
     };
   }, [booking?.bookingRef, isInfluencerPerspective]);
+
+  // Periodically re-emit call:initiate while ringing so creator receives it even after brief reconnects
+  useEffect(() => {
+    if (!booking || isInfluencerPerspective || callStatus !== 'ringing') return;
+    const retryTimer = setInterval(() => {
+      callSignal.initiateCall(booking);
+    }, 4000);
+    return () => clearInterval(retryTimer);
+  }, [booking?.bookingRef, isInfluencerPerspective, callStatus]);
 
   // Start duration countdown only when call is actually connected
   useEffect(() => {
@@ -246,7 +265,14 @@ export const LiveCallRoom: React.FC = () => {
       setSecondsLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          setShowReviewModal(true);
+          webrtcRef.current?.leaveCall(false);
+          refreshBookings?.().catch(() => {});
+          if (!isInfluencerPerspective) {
+            setShowReviewModal(true);
+          } else {
+            showToast('Session duration completed.');
+            endCall();
+          }
           return 0;
         }
         return prev - 1;
@@ -384,9 +410,11 @@ export const LiveCallRoom: React.FC = () => {
     const roomName = `room-${booking.bookingRef.toLowerCase()}`;
     const totalSecs = (booking.durationMinutes || 15) * 60;
     const elapsedSecs = Math.max(1, totalSecs - secondsLeft);
-    callApi.endSession(roomName, elapsedSecs, 'NORMAL_COMPLETION').catch(() => {});
+    callApi.endSession(roomName, elapsedSecs, 'NORMAL_COMPLETION')
+      .then(() => refreshBookings?.())
+      .catch(() => {});
 
-    webrtcRef.current?.leaveCall();
+    webrtcRef.current?.leaveCall(true);
     if (!isInfluencerPerspective) {
       setShowReviewModal(true);
     } else {

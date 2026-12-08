@@ -9,14 +9,20 @@ import { errorHandler } from './middleware/error.middleware';
 import { apiLimiter } from './middleware/rateLimiter';
 
 const app: Application = express();
+app.set('trust proxy', 1);
 
 // Security Headers
 app.use(helmet());
 
 // CORS Configuration
+const allowedProdOrigins = (ENV.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: ENV.NODE_ENV !== 'production' ? true : [ENV.FRONTEND_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: ENV.NODE_ENV !== 'production' ? true : allowedProdOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-razorpay-signature'],

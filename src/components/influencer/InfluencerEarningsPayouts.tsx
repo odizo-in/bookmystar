@@ -29,12 +29,12 @@ export const InfluencerEarningsPayouts: React.FC = () => {
   } = useApp();
 
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState<number>(currentInfluencer.pendingBalance || 1000);
+  const [withdrawAmount, setWithdrawAmount] = useState<number>(currentInfluencer?.pendingBalance || 1000);
   const [withdrawMethod, setWithdrawMethod] = useState<'bank' | 'upi'>('upi');
-  const [upiVpa, setUpiVpa] = useState(currentInfluencer.payoutDetails?.upiId || 'creator@okaxis');
-  const [bankAccNumber, setBankAccNumber] = useState(currentInfluencer.payoutDetails?.accountNumber || '5010049281920');
-  const [bankIfsc, setBankIfsc] = useState(currentInfluencer.payoutDetails?.ifsc || 'HDFC0001244');
-  const [bankName, setBankName] = useState(currentInfluencer.payoutDetails?.bankName || 'HDFC Bank');
+  const [upiVpa, setUpiVpa] = useState(currentInfluencer?.payoutDetails?.upiId || 'creator@okaxis');
+  const [bankAccNumber, setBankAccNumber] = useState(currentInfluencer?.payoutDetails?.accountNumber || '5010049281920');
+  const [bankIfsc, setBankIfsc] = useState(currentInfluencer?.payoutDetails?.ifsc || 'HDFC0001244');
+  const [bankName, setBankName] = useState(currentInfluencer?.payoutDetails?.bankName || 'HDFC Bank');
   const [livePayouts, setLivePayouts] = useState<any[] | null>(null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export const InfluencerEarningsPayouts: React.FC = () => {
         if (Array.isArray(res)) setLivePayouts(res);
       })
       .catch(() => {});
-  }, [currentInfluencer.id]);
+  }, [currentInfluencer?.id]);
 
   // ESC key and body scroll lock for withdrawal modal
   useEffect(() => {
@@ -63,6 +63,8 @@ export const InfluencerEarningsPayouts: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [showWithdrawModal]);
+
+  if (!currentInfluencer) return null;
 
   // Bookings and payouts for this influencer
   const creatorBookings = bookings.filter(b => b.influencerId === currentInfluencer.id);

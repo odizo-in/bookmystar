@@ -1186,7 +1186,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const endCall = () => {
     if (activeCall) {
-      callSignal.cancelCall(activeCall.booking.bookingRef);
+      callSignal.cancelCall(activeCall.booking.bookingRef, activeCall.booking);
     }
     setActiveCall(null);
   };

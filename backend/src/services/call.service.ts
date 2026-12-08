@@ -2,51 +2,59 @@ import { prisma } from '../config/prisma';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env';
 import { HttpError } from '../middleware/error.middleware';
+import { getMongoDb, ObjectId } from '../config/mongoDirect';
 
 export class CallService {
   /**
    * Validate user can join call session and return WebRTC access token
    */
   async getRoomToken(bookingRef: string, userId: string, role: string) {
-    const booking = await prisma.booking.findUnique({
-      where: { bookingRef },
-      include: {
-        fan: { include: { user: true } },
-        creator: { include: { user: true } },
-        callSession: true,
-      },
-    });
+    const mongoDb = await getMongoDb();
+    const booking = await mongoDb.collection('Booking').findOne({ bookingRef });
 
     if (!booking) {
-      throw new Error('Booking not found.');
+      throw new HttpError('Booking not found.', 404);
     }
 
-    if (!['CONFIRMED', 'ACCEPTED', 'COMPLETED'].includes(booking.bookingStatus)) {
-      throw new Error(`Cannot join call. Booking status is ${booking.bookingStatus}.`);
+    if (!['CONFIRMED', 'ACCEPTED'].includes(booking.bookingStatus)) {
+      throw new HttpError(`Cannot join call. Booking status is ${booking.bookingStatus}.`, 400);
     }
+
+    const [fan, creator, callSession] = await Promise.all([
+      booking.fanId ? mongoDb.collection('FanProfile').findOne({ _id: new ObjectId(booking.fanId) }) : null,
+      booking.creatorId ? mongoDb.collection('CreatorProfile').findOne({ _id: new ObjectId(booking.creatorId) }) : null,
+      mongoDb.collection('CallSession').findOne({ bookingId: booking._id }),
+    ]);
 
     // Verify authorized participant
-    const isFan = booking.fan.userId === userId;
-    const isCreator = booking.creator.userId === userId;
+    const isFan = fan?.userId?.toString() === userId;
+    const isCreator = creator?.userId?.toString() === userId;
     const isAdmin = role === 'ADMIN';
 
     if (!isFan && !isCreator && !isAdmin) {
-      throw new Error('Unauthorized. You are not a participant in this scheduled call session.');
+      throw new HttpError('Unauthorized. You are not a participant in this scheduled call session.', 403);
     }
 
-    let roomName = booking.callSession?.roomName;
+    const bookingIdStr = booking._id.toString();
+    let roomName = callSession?.roomName;
     if (!roomName) {
       roomName = `room-${booking.bookingRef.toLowerCase()}`;
       try {
-        await prisma.callSession.upsert({
-          where: { roomName },
-          update: {},
-          create: {
-            bookingId: booking.id,
-            roomName,
-            startedAt: new Date(),
+        const now = new Date();
+        await mongoDb.collection('CallSession').updateOne(
+          { roomName },
+          {
+            $setOnInsert: {
+              bookingId: booking._id,
+              roomName,
+              startedAt: now,
+              actualDurationSec: 0,
+              createdAt: now,
+              updatedAt: now,
+            },
           },
-        });
+          { upsert: true }
+        );
       } catch (err) {
         console.warn('[CallService] Notice on CallSession init:', (err as Error).message);
       }
@@ -59,22 +67,22 @@ export class CallService {
         roomName,
         userId,
         role: isCreator ? 'creator' : isFan ? 'fan' : 'admin',
-        durationMinutes: booking.durationMinutes,
+        durationMinutes: booking.durationMinutes || 15,
       },
       ENV.JWT.ACCESS_SECRET,
-      { expiresIn: `${booking.durationMinutes + 30}m` }
+      { expiresIn: `${(booking.durationMinutes || 15) + 30}m` }
     );
 
     return {
       roomName,
       callToken,
       booking: {
-        id: booking.id,
+        id: bookingIdStr,
         bookingRef: booking.bookingRef,
-        durationMinutes: booking.durationMinutes,
+        durationMinutes: booking.durationMinutes || 15,
         callType: booking.callType,
-        creatorName: booking.creator.name,
-        fanName: booking.fan.name,
+        creatorName: creator?.name || 'Creator',
+        fanName: fan?.name || 'Fan',
       },
       iceServers: [
         { urls: ENV.WEBRTC.STUN_SERVER_URL },
@@ -100,69 +108,87 @@ export class CallService {
     terminationReason?: string,
     actor?: { userId: string; role: string }
   ) {
-    const session = await prisma.callSession.findUnique({
-      where: { roomName },
-      include: {
-        booking: {
-          include: {
-            fan: true,
-            creator: true,
-          },
-        },
-      },
-    });
+    const mongoDb = await getMongoDb();
+    const session = await mongoDb.collection('CallSession').findOne({ roomName });
 
     if (!session) return null;
 
     if (actor && actor.role !== 'ADMIN') {
-      const isFan = session.booking?.fan?.userId === actor.userId;
-      const isCreator = session.booking?.creator?.userId === actor.userId;
+      const booking = session.bookingId ? await mongoDb.collection('Booking').findOne({ _id: new ObjectId(session.bookingId) }) : null;
+      const [fan, creator] = await Promise.all([
+        booking?.fanId ? mongoDb.collection('FanProfile').findOne({ _id: new ObjectId(booking.fanId) }) : null,
+        booking?.creatorId ? mongoDb.collection('CreatorProfile').findOne({ _id: new ObjectId(booking.creatorId) }) : null,
+      ]);
+      const isFan = fan?.userId?.toString() === actor.userId;
+      const isCreator = creator?.userId?.toString() === actor.userId;
       if (!isFan && !isCreator) {
         throw new HttpError('Unauthorized: Only call participants can end this session.', 403);
       }
     }
 
     const endedAt = new Date();
-    const updated = await prisma.callSession.update({
-      where: { id: session.id },
-      data: {
-        endedAt,
-        actualDurationSec,
-        terminationReason: terminationReason || 'NORMAL_COMPLETION',
-      },
-    });
+
+    await mongoDb.collection('CallSession').updateOne(
+      { _id: session._id },
+      {
+        $set: {
+          endedAt,
+          actualDurationSec,
+          terminationReason: terminationReason || 'NORMAL_COMPLETION',
+          updatedAt: endedAt,
+        },
+      }
+    );
 
     // Mark booking as completed
-    await prisma.booking.update({
-      where: { id: session.bookingId },
-      data: {
-        bookingStatus: 'COMPLETED',
-      },
-    });
+    await mongoDb.collection('Booking').updateOne(
+      { _id: new ObjectId(session.bookingId) },
+      {
+        $set: {
+          bookingStatus: 'COMPLETED',
+          updatedAt: endedAt,
+        },
+      }
+    );
 
     // Idempotently disburse funds from escrow to creator's available wallet balance
-    const escrow = await prisma.escrowTransaction.findUnique({
-      where: { bookingId: session.bookingId },
+    const escrow = await mongoDb.collection('EscrowTransaction').findOne({
+      bookingId: new ObjectId(session.bookingId),
     });
 
     if (escrow && escrow.status === 'HELD') {
-      const claimed = await prisma.escrowTransaction.updateMany({
-        where: { id: escrow.id, status: 'HELD' },
-        data: { status: 'DISBURSED', releaseDate: endedAt },
-      });
-
-      if (claimed.count > 0) {
-        await prisma.creatorWallet.update({
-          where: { creatorId: escrow.creatorId },
-          data: {
-            escrowBalance: { decrement: escrow.netCreatorAmount },
-            availableBalance: { increment: escrow.netCreatorAmount },
+      const claimResult = await mongoDb.collection('EscrowTransaction').updateOne(
+        { _id: escrow._id, status: 'HELD' },
+        {
+          $set: {
+            status: 'DISBURSED',
+            releaseDate: endedAt,
+            updatedAt: endedAt,
           },
-        });
+        }
+      );
+
+      if (claimResult.modifiedCount > 0) {
+        await mongoDb.collection('CreatorWallet').updateOne(
+          { creatorId: new ObjectId(escrow.creatorId) },
+          {
+            $inc: {
+              escrowBalance: -(escrow.netCreatorAmount || 0),
+              availableBalance: escrow.netCreatorAmount || 0,
+            },
+            $set: { updatedAt: endedAt },
+          }
+        );
       }
     }
 
-    return updated;
+    return {
+      ...session,
+      id: session._id.toString(),
+      endedAt,
+      actualDurationSec,
+      terminationReason: terminationReason || 'NORMAL_COMPLETION',
+    };
   }
 }
 

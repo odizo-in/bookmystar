@@ -61,6 +61,8 @@ export const InfluencerReviewsGrievances: React.FC = () => {
     }
   }, [flaggingReviewId, showGrievanceModal]);
 
+  if (!currentInfluencer) return null;
+
   // Reviews for this creator
   const creatorReviews = reviews.filter(r => r.influencerId === currentInfluencer.id);
 

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getMongoDb } from '../config/mongoDirect';
 import authRoutes from './auth.routes';
 import marketplaceRoutes from './marketplace.routes';
 import creatorRoutes from './creator.routes';
@@ -25,13 +26,26 @@ router.use('/reviews', reviewRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/admin', adminRoutes);
 
-// Health check endpoint
-router.get('/health', (req, res) => {
-  res.status(200).json({
-    status: 'healthy',
-    service: 'BookMyStar API Engine',
-    timestamp: new Date().toISOString(),
-  });
+// Health check endpoint (verifies database connectivity)
+router.get('/health', async (_req, res) => {
+  try {
+    const db = await getMongoDb();
+    await db.command({ ping: 1 });
+    res.status(200).json({
+      status: 'healthy',
+      service: 'BookMyStar API Engine',
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(503).json({
+      status: 'degraded',
+      service: 'BookMyStar API Engine',
+      database: 'disconnected',
+      error: err?.message || 'Database ping failed',
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 export default router;

@@ -36,11 +36,13 @@ export const UserGrievances: React.FC = () => {
   const [description, setDescription] = useState('');
   const [replyText, setReplyText] = useState('');
 
-  if (!currentUser) return null;
-
   useEffect(() => {
-    grievanceApi.getMyTickets().catch(() => {});
-  }, [currentUser.id]);
+    if (currentUser?.id) {
+      grievanceApi.getMyTickets().catch(() => {});
+    }
+  }, [currentUser?.id]);
+
+  if (!currentUser) return null;
 
   // User's tickets
   const userTickets = grievances.filter(g => g.submitterId === currentUser.id);

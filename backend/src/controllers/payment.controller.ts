@@ -139,54 +139,62 @@ export class PaymentController {
     }
   }
 
-  async handleWebhook(req: Request, res: Response): Promise<void> {
-    const signature = req.headers['x-razorpay-signature'] as string;
-    const rawBody = (req as any).rawBody || JSON.stringify(req.body);
+  async handleWebhook(req: Request, res: Response, next?: any): Promise<void> {
+    try {
+      const signature = req.headers['x-razorpay-signature'] as string;
+      const rawBody = (req as any).rawBody || JSON.stringify(req.body);
 
-    const isValid = razorpayService.verifyWebhookSignature(rawBody, signature);
-    if (!isValid) {
-      res.status(400).send('Invalid webhook signature');
-      return;
-    }
+      const isValid = razorpayService.verifyWebhookSignature(rawBody, signature);
+      if (!isValid) {
+        res.status(400).send('Invalid webhook signature');
+        return;
+      }
 
-    const event = req.body.event;
-    const payloadEntity = req.body?.payload?.payment?.entity;
-    const mongoDb = await getMongoDb();
+      const event = req.body.event;
+      const payloadEntity = req.body?.payload?.payment?.entity;
+      const mongoDb = await getMongoDb();
 
-    if (event === 'payment.captured' && payloadEntity?.order_id) {
-      const paymentDoc = await mongoDb.collection('Payment').findOne({ orderId: payloadEntity.order_id });
-      if (paymentDoc && paymentDoc.status !== 'PAID') {
-        const now = new Date();
-        await mongoDb.collection('Payment').updateOne(
-          { _id: paymentDoc._id },
-          { $set: { paymentId: payloadEntity.id, status: 'PAID', updatedAt: now } }
-        );
-        const bookingDoc = await mongoDb.collection('Booking').findOne({ _id: paymentDoc.bookingId });
-        if (bookingDoc) {
-          await mongoDb.collection('Booking').updateOne(
-            { _id: bookingDoc._id },
-            { $set: { paymentStatus: 'PAID', transactionId: payloadEntity.id, updatedAt: now } }
+      if (event === 'payment.captured' && payloadEntity?.order_id) {
+        const paymentDoc = await mongoDb.collection('Payment').findOne({ orderId: payloadEntity.order_id });
+        if (paymentDoc && paymentDoc.status !== 'PAID') {
+          const now = new Date();
+          await mongoDb.collection('Payment').updateOne(
+            { _id: paymentDoc._id },
+            { $set: { paymentId: payloadEntity.id, status: 'PAID', updatedAt: now } }
           );
-          await mongoDb.collection('CreatorWallet').updateOne(
-            { creatorId: new ObjectId(bookingDoc.creatorId) },
-            { $inc: { escrowBalance: bookingDoc.creatorEarnings || 0, totalEarned: bookingDoc.creatorEarnings || 0 } },
-            { upsert: true }
+          const bookingDoc = await mongoDb.collection('Booking').findOne({ _id: paymentDoc.bookingId });
+          if (bookingDoc) {
+            await mongoDb.collection('Booking').updateOne(
+              { _id: bookingDoc._id },
+              { $set: { paymentStatus: 'PAID', bookingStatus: 'CONFIRMED', transactionId: payloadEntity.id, updatedAt: now } }
+            );
+            await mongoDb.collection('CreatorWallet').updateOne(
+              { creatorId: new ObjectId(bookingDoc.creatorId) },
+              { $inc: { escrowBalance: bookingDoc.creatorEarnings || 0, totalEarned: bookingDoc.creatorEarnings || 0 } },
+              { upsert: true }
+            );
+          }
+        }
+      } else if (event === 'refund.processed' && payloadEntity?.order_id) {
+        const paymentDoc = await mongoDb.collection('Payment').findOne({ orderId: payloadEntity.order_id });
+        if (paymentDoc) {
+          const now = new Date();
+          await mongoDb.collection('Payment').updateOne({ _id: paymentDoc._id }, { $set: { status: 'REFUNDED', updatedAt: now } });
+          await mongoDb.collection('Booking').updateOne(
+            { _id: paymentDoc.bookingId },
+            { $set: { paymentStatus: 'REFUNDED', bookingStatus: 'CANCELLED', updatedAt: now } }
           );
         }
       }
-    } else if (event === 'refund.processed' && payloadEntity?.order_id) {
-      const paymentDoc = await mongoDb.collection('Payment').findOne({ orderId: payloadEntity.order_id });
-      if (paymentDoc) {
-        const now = new Date();
-        await mongoDb.collection('Payment').updateOne({ _id: paymentDoc._id }, { $set: { status: 'REFUNDED', updatedAt: now } });
-        await mongoDb.collection('Booking').updateOne(
-          { _id: paymentDoc.bookingId },
-          { $set: { paymentStatus: 'REFUNDED', bookingStatus: 'CANCELLED', updatedAt: now } }
-        );
+
+      res.status(200).json({ status: 'ok' });
+    } catch (error) {
+      if (typeof next === 'function') {
+        next(error);
+      } else {
+        res.status(500).json({ status: 'error' });
       }
     }
-
-    res.status(200).json({ status: 'ok' });
   }
 }
 
