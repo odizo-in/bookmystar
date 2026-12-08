@@ -104,25 +104,25 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) 
 
         {/* Invoice Details */}
         <div className="py-6 space-y-6 text-xs">
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Billed To (Customer):</span>
               <div className="font-bold text-sm text-slate-900 mt-1">{booking.userName}</div>
-              <div className="text-slate-600 mt-0.5">{booking.userEmail}</div>
+              <div className="text-slate-600 mt-0.5 break-all">{booking.userEmail}</div>
               <div className="text-slate-600">{booking.userPhone}</div>
             </div>
 
-            <div className="text-right">
+            <div className="sm:text-right">
               <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Invoice Information:</span>
               <div className="font-bold text-sm text-purple-700 mt-1 font-mono">INV-{booking.bookingRef}</div>
               <div className="text-slate-600 mt-0.5">Booking Ref: <strong className="text-slate-800 font-mono">{booking.bookingRef}</strong></div>
               <div className="text-slate-600">Date: {booking.paidAt || booking.scheduledDate}</div>
-              <div className="text-slate-600 font-mono text-[11px]">Txn ID: {booking.transactionId}</div>
+              <div className="text-slate-600 font-mono text-[11px] break-all">Txn ID: {booking.transactionId}</div>
             </div>
           </div>
 
           {/* Line Item Table */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
+          <div className="border border-slate-200 rounded-xl overflow-x-auto">
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700 uppercase">
                 <tr>

@@ -559,7 +559,7 @@ export const UserHome: React.FC = () => {
               {/* 1. Select Call Mode */}
               <div className="space-y-1.5">
                 <label className="block text-slate-700 font-bold">1. Select Call Mode</label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {bookingInfluencer.videoCallEnabled && (
                     <button
                       type="button"

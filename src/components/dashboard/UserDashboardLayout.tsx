@@ -181,7 +181,7 @@ export const UserDashboardLayout: React.FC = () => {
       )}
 
       {/* 2. Main Workspace Layout */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen">
+      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen min-w-0">
 
         {/* Top Sticky Header */}
         <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between">
@@ -226,7 +226,7 @@ export const UserDashboardLayout: React.FC = () => {
                     className="fixed inset-0 z-40 cursor-default"
                     onClick={() => setShowNotifDropdown(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-slate-200 shadow-soft-lg p-4 z-50 animate-fadeIn">
+                  <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-[320px] sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-soft-lg p-4 z-50 animate-fadeIn">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="text-xs font-bold text-slate-900">Notifications</span>
                       <span className="text-[10px] text-slate-400">{unreadNotifs.length} unread</span>

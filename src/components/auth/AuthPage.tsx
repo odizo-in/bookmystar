@@ -560,7 +560,7 @@ export const AuthPage: React.FC = () => {
                   ) : (
                     /* Influencer Registration */
                     <>
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-slate-700 font-bold mb-1">Stage / Full Name</label>
                           <input
@@ -586,7 +586,7 @@ export const AuthPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-slate-700 font-bold mb-1">Primary Category</label>
                           <div className="space-y-1.5">

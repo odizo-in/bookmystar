@@ -464,7 +464,7 @@ export const InfluencerDetailView: React.FC = () => {
             {/* 1. Select Call Mode */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-slate-700 block">1. Select Call Mode</label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {influencer.videoCallEnabled && (
                   <button
                     type="button"
@@ -498,7 +498,7 @@ export const InfluencerDetailView: React.FC = () => {
             {/* 2. Choose Session Duration */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-slate-700 block">2. Choose Session Duration</label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 {[10, 15, 30].map(dur => {
                   let priceForDur = 0;
                   if (selectedCallType === 'voice') {
@@ -513,7 +513,7 @@ export const InfluencerDetailView: React.FC = () => {
                       key={dur}
                       type="button"
                       onClick={() => setSelectedDuration(dur as any)}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${isSelected
+                      className={`p-2 sm:p-3 rounded-2xl border text-center transition-all cursor-pointer ${isSelected
                           ? 'border-2 border-brand-500 bg-brand-50/50 shadow-xs ring-1 ring-brand-500/20'
                           : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                         }`}
