@@ -39,24 +39,24 @@ export const AdminLoginPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between selection:bg-brand-500 selection:text-white">
 
       {/* Top Bar with Discreet Return to Platform */}
-      <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 py-4 flex items-center justify-between">
+      <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3 md:px-6 md:py-4 flex items-center justify-between gap-2">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          className="flex items-center gap-1.5 md:gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Return to Public Site</span>
         </button>
 
-        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-mono font-bold border border-slate-200">
-          <Server className="w-3.5 h-3.5 text-brand-600" />
-          <span>SECURITY NODE: IN-MUM-01</span>
+        <div className="flex items-center gap-1.5 md:gap-2 px-2.5 md:px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] md:text-xs font-mono font-bold border border-slate-200 truncate">
+          <Server className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+          <span className="truncate">SECURITY NODE: IN-MUM-01</span>
         </div>
       </header>
 
       {/* Main Admin Authentication Box */}
       <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-soft-lg p-8 space-y-6 relative overflow-hidden">
+        <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-soft-lg p-5 md:p-8 space-y-6 relative overflow-hidden">
 
           {/* Subtle Top Accent bar */}
           <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-slate-900 via-brand-600 to-orange-500" />

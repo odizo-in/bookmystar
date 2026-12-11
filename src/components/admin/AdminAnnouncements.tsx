@@ -101,7 +101,7 @@ export const AdminAnnouncements: React.FC = () => {
 
           <div>
             <label className="block text-slate-700 font-semibold mb-1">Target Audience</label>
-            <div className="grid grid-cols-3 gap-2 max-w-md">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 max-w-md">
               <button
                 type="button"
                 onClick={() => setAudience('all')}

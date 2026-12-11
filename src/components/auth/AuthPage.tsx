@@ -191,7 +191,7 @@ export const AuthPage: React.FC = () => {
                 <span className="font-extrabold text-xl tracking-tight text-slate-900">
                   BookMy<span className="text-brand-600">Star</span>
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 border border-brand-200">
+                <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 border border-brand-200">
                   Verified Calls
                 </span>
               </div>
@@ -209,26 +209,26 @@ export const AuthPage: React.FC = () => {
       </header>
 
       {/* 2. Main Hero + Login Workspace */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 w-full flex items-center">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center w-full">
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10 lg:py-16 w-full flex items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12 lg:gap-8 items-center w-full">
 
           {/* Left Column: Hero Showcase (7 cols) */}
-          <div className="lg:col-span-7 space-y-8">
+          <div className="lg:col-span-7 space-y-6 md:space-y-8">
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold tracking-wide">
-              <Sparkles className="w-4 h-4 text-brand-600" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[11px] md:text-xs font-bold tracking-wide">
+              <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
               <span>India's Premier Celebrity & Creator Video Network</span>
             </div>
 
             <div className="space-y-4">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
                 Connect With Your <br />
                 <span className="bg-gradient-to-r from-brand-600 via-orange-500 to-amber-500 bg-clip-text text-transparent">
                   Favourite Stars
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 max-w-xl font-normal leading-relaxed">
+              <p className="text-sm sm:text-base md:text-lg text-slate-600 max-w-xl font-normal leading-relaxed">
                 Book exclusive voice and video calls with your favourite influencers. Private, high-definition 1-on-1 sessions with top creators in Gaming, Music, Tech, Fashion, and Entertainment.
               </p>
             </div>
@@ -306,7 +306,7 @@ export const AuthPage: React.FC = () => {
 
           {/* Right Column: Premium Auth Card with Role Switcher (5 cols) */}
           <div className="lg:col-span-5">
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-soft-lg p-7 sm:p-8 relative overflow-hidden transition-all">
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-soft-lg p-5 sm:p-7 md:p-8 relative overflow-hidden transition-all">
 
               {/* Subtle visual accent blob */}
               <div className="absolute top-0 right-0 -mr-8 -mt-8 w-40 h-40 bg-gradient-to-br from-brand-100 to-amber-100 rounded-full blur-2xl opacity-70 pointer-events-none" />
@@ -323,7 +323,7 @@ export const AuthPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleRoleSwitch('user')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all ${activeRoleTab === 'user'
+                    className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeRoleTab === 'user'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-500 hover:text-slate-900'
                       }`}

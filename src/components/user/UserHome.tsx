@@ -168,7 +168,7 @@ export const UserHome: React.FC = () => {
     <div className="space-y-8 pb-8 font-sans">
 
       {/* Discovery Hero & Search Bar */}
-      <section className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-6">
+      <section className="p-4 sm:p-6 md:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-5 md:space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full border border-brand-200/60 inline-flex items-center gap-1">
@@ -189,7 +189,7 @@ export const UserHome: React.FC = () => {
         {/* Search Input & Primary Controls - Single Row Clean Alignment */}
         <div className="flex flex-col xl:flex-row gap-3 items-stretch xl:items-center justify-between">
           {/* Search Field */}
-          <div className="relative flex-1 max-w-md min-w-[260px]">
+          <div className="relative flex-1 w-full sm:max-w-md sm:min-w-[260px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"

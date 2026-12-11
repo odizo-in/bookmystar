@@ -314,7 +314,7 @@ export const InfluencerDetailView: React.FC = () => {
         <div className="lg:col-span-7 space-y-8">
 
           {/* About Bio Section */}
-          <section className="p-6 sm:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-4 transition-all hover:shadow-lg">
+          <section className="p-4 sm:p-6 md:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-4 transition-all hover:shadow-lg">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
               <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/60 text-brand-600 flex items-center justify-center shrink-0 shadow-2xs">
                 <User className="w-4 h-4 text-brand-600 stroke-[2.2]" />
@@ -344,7 +344,7 @@ export const InfluencerDetailView: React.FC = () => {
           </section>
 
           {/* Media Showcase / Content Portfolio */}
-          <section className="p-6 sm:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-5 transition-all hover:shadow-lg">
+          <section className="p-4 sm:p-6 md:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-5 transition-all hover:shadow-lg">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200/60 text-purple-600 flex items-center justify-center shrink-0 shadow-2xs">
@@ -393,7 +393,7 @@ export const InfluencerDetailView: React.FC = () => {
           </section>
 
           {/* Reviews & Ratings Section */}
-          <section className="p-6 sm:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-5 transition-all hover:shadow-lg">
+          <section className="p-4 sm:p-6 md:p-7 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-5 transition-all hover:shadow-lg">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-600 flex items-center justify-center shrink-0 shadow-2xs">
@@ -449,7 +449,7 @@ export const InfluencerDetailView: React.FC = () => {
 
         {/* Right Column: Clean Light Booking Console (5 cols) matching Image 2 UI/UX */}
         <div className="lg:col-span-5">
-          <div className="sticky top-24 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 p-6 sm:p-7 space-y-5">
+          <div className="sticky top-24 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 p-4 sm:p-6 md:p-7 space-y-5">
 
             {/* Header: Interactive Booking Console */}
             <div className="pb-4 border-b border-slate-100">

@@ -1983,7 +1983,7 @@ export const CoreCreatorDetails: React.FC = () => {
               <span className="text-[11px] font-bold text-[#172554] block">
                 Or choose from high-res creator presets:
               </span>
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {PRESET_AVATARS.map((url, idx) => {
                   const isSelected = customUrlInput.trim() === url || (!customUrlInput.trim() && avatar === url);
                   return (

@@ -278,7 +278,7 @@ export const UserProfileSettings: React.FC = () => {
         </div>
 
         {/* Profile Identity Bar */}
-        <div className="px-6 sm:px-8 pb-6 pt-0">
+        <div className="px-4 sm:px-6 md:px-8 pb-6 pt-0">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 -mt-12 sm:-mt-14 relative z-10">
 
             {/* Avatar & Basic Info */}
@@ -458,7 +458,7 @@ export const UserProfileSettings: React.FC = () => {
         </div>
 
         {/* Tab Content Body */}
-        <div className="p-6 sm:p-8">
+        <div className="p-4 sm:p-6 md:p-8">
 
           {/* TAB 1: Personal Details */}
           {activeTab === 'personal' && (

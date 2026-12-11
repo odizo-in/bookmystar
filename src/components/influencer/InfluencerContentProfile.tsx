@@ -167,7 +167,7 @@ export const InfluencerContentProfile: React.FC = () => {
       {/* TAB 2: Showcase Portfolio & Media Clips */}
       {activeTab === 'gallery' && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-6 hover:shadow-lg transition-all">
+          <div className="p-4 sm:p-6 md:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-6 hover:shadow-lg transition-all">
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
               <div>
@@ -252,9 +252,9 @@ export const InfluencerContentProfile: React.FC = () => {
       {/* TAB 3: KYC & Identity Verification */}
       {activeTab === 'kyc' && (
         <div className="space-y-6 animate-fadeIn">
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-6 hover:shadow-lg transition-all">
+          <div className="p-4 sm:p-6 md:p-8 rounded-3xl bg-white border border-slate-200/90 shadow-md ring-1 ring-slate-900/5 space-y-6 hover:shadow-lg transition-all">
 
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center border border-[#DBEAFE]">
                   <ShieldCheck className="w-5 h-5 text-emerald-600" />

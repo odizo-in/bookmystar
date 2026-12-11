@@ -272,33 +272,33 @@ export const CommercialLandingPage: React.FC = () => {
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-brand-500 selection:text-white">
 
       {/* 2. HERO SECTION */}
-      <section className="relative overflow-hidden pt-16 pb-20 bg-gradient-to-b from-white via-orange-50/20 to-white border-b border-slate-100">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
+      <section className="relative overflow-hidden pt-10 pb-12 md:pt-16 md:pb-20 bg-gradient-to-b from-white via-orange-50/20 to-white border-b border-slate-100">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6 md:space-y-8">
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold tracking-wide">
-            <ShieldCheck className="w-4 h-4 text-brand-600" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-[11px] md:text-xs font-bold tracking-wide">
+            <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
             <span>India's #1 Verified Influencer Call Platform</span>
           </div>
 
           <div className="space-y-4">
-            <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
+            <h1 className="font-heading text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
               Connect With Your <br />
               <span className="bg-gradient-to-r from-brand-600 via-orange-500 to-amber-500 bg-clip-text text-transparent">
                 Favourite Stars
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto font-normal leading-relaxed">
+            <p className="text-sm sm:text-base md:text-lg text-slate-600 max-w-2xl mx-auto font-normal leading-relaxed">
               Book exclusive voice and video calls with your favourite influencers. Private, high-definition 1-on-1 sessions with top creators in Gaming, Music, Tech, Fashion, and Entertainment.
             </p>
           </div>
 
           {/* Dual CTA Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 md:gap-4 pt-2">
             <button
               type="button"
               onClick={() => document.getElementById('discover-stars')?.scrollIntoView({ behavior: 'smooth' })}
-              className="px-6 py-4 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-orange-glow transition-all flex items-center gap-2 transform active:scale-95 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-5 py-3.5 md:px-6 md:py-4 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-orange-glow transition-all flex items-center gap-2 transform active:scale-95 cursor-pointer"
             >
               <span>Explore Stars Now</span>
               <ArrowRight className="w-4 h-4" />
@@ -307,7 +307,7 @@ export const CommercialLandingPage: React.FC = () => {
             <button
               type="button"
               onClick={() => openAuthWithRole('influencer', 'signup')}
-              className="px-6 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-soft transition-all flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-5 py-3.5 md:px-6 md:py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-soft transition-all flex items-center gap-2 cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-brand-400" />
               <span>Join as Creator</span>
@@ -403,7 +403,7 @@ export const CommercialLandingPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
 
             {/* Step 1 */}
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-soft relative space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-5 md:p-8 shadow-soft relative space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-orange-50 text-brand-600 flex items-center justify-center font-heading font-black text-xl">
                 1
               </div>
@@ -416,7 +416,7 @@ export const CommercialLandingPage: React.FC = () => {
             </div>
 
             {/* Step 2 */}
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-soft relative space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-5 md:p-8 shadow-soft relative space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-heading font-black text-xl">
                 2
               </div>
@@ -429,7 +429,7 @@ export const CommercialLandingPage: React.FC = () => {
             </div>
 
             {/* Step 3 */}
-            <div className="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-soft relative space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-5 md:p-8 shadow-soft relative space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-heading font-black text-xl">
                 3
               </div>
@@ -661,7 +661,7 @@ export const CommercialLandingPage: React.FC = () => {
       {/* 9. HIGH-CONVERTING BOTTOM CTA BANNER */}
       <section className="py-16 bg-gradient-to-r from-brand-600 via-orange-500 to-amber-500 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <h2 className="font-heading text-3xl sm:text-5xl font-black tracking-tight">
+          <h2 className="font-heading text-2xl sm:text-4xl md:text-5xl font-black tracking-tight">
             Ready to Connect with Your Favourite Star?
           </h2>
           <p className="text-orange-100 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
@@ -786,7 +786,7 @@ export const CommercialLandingPage: React.FC = () => {
             onClick={() => setIsAuthModalOpen(false)}
           />
 
-          <div className="relative z-10 w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-7 sm:p-8 overflow-hidden transition-all max-h-[92vh] overflow-y-auto">
+          <div className="relative z-10 w-full max-w-lg bg-white rounded-3xl border border-slate-200/90 shadow-2xl p-5 sm:p-7 md:p-8 overflow-hidden transition-all max-h-[92vh] overflow-y-auto">
 
             {/* Close Button */}
             <button
@@ -824,7 +824,7 @@ export const CommercialLandingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleRoleSwitch('user')}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all ${activeRoleTab === 'user'
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeRoleTab === 'user'
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-500 hover:text-slate-900'
                     }`}

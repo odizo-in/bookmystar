@@ -182,3 +182,40 @@ body {
 .pr-safe {
   padding-right: env(safe-area-inset-right, 0px);
 }
+
+/* ==========================================================================
+   Mobile-Only Responsive Safeguards (< 768px)
+   Desktop & Tablet (>= 768px) remain 100% untouched.
+   ========================================================================== */
+@media (max-width: 767px) {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100vw;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent long words, emails, URLs, or booking refs from causing horizontal overflow */
+  h1, h2, h3, h4, p, span, a, td, th, label {
+    overflow-wrap: break-word;
+  }
+
+  /* Smooth momentum scrolling for horizontal table/tab containers */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Ensure touch-friendly button/link tap feedback without accidental double-tap zoom */
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+}
+
+/* Small Mobile (320px - 375px) */
+@media (max-width: 375px) {
+  body {
+    font-size: 14px;
+  }
+}

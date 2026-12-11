@@ -135,7 +135,7 @@ export const CheckoutModal: React.FC = () => {
       <div className="relative z-10 w-full max-w-xl rounded-3xl bg-white border border-[#E7E6F5] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
 
         {/* Top Header */}
-        <div className="relative px-6 py-5 border-b border-[#E7E6F5] bg-gradient-to-r from-white via-[#FAF9FF] to-white flex items-center justify-between overflow-hidden">
+        <div className="relative px-4 py-4 md:px-6 md:py-5 border-b border-[#E7E6F5] bg-gradient-to-r from-white via-[#FAF9FF] to-white flex items-center justify-between overflow-hidden">
           {/* Subtle Ambient Background Gradients */}
           <div className="absolute -top-12 -right-12 w-36 h-36 bg-[#6D3DF5]/5 rounded-full blur-2xl pointer-events-none" />
           <div className="absolute -bottom-8 -left-8 w-28 h-28 bg-[#FF8A35]/5 rounded-full blur-xl pointer-events-none" />
@@ -207,7 +207,7 @@ export const CheckoutModal: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 md:gap-3 text-xs">
                   <div className="flex items-center gap-2 text-[#69738C] font-medium">
                     <Calendar className="w-4 h-4 text-[#6D3DF5]" />
                     <span className="text-[#15192B] font-semibold">{confirmedBooking.scheduledDate}</span>
@@ -310,11 +310,10 @@ export const CheckoutModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('card')}
-                    className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-                      selectedMethod === 'card'
-                        ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
-                        : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
-                    }`}
+                    className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${selectedMethod === 'card'
+                      ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
+                      : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
+                      }`}
                   >
                     <CreditCard className="w-5 h-5 mb-1 text-[#6D3DF5]" />
                     <span>Card <span className="hidden sm:inline">(Debit/Credit)</span></span>
@@ -323,11 +322,10 @@ export const CheckoutModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('netbanking')}
-                    className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
-                      selectedMethod === 'netbanking'
-                        ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
-                        : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
-                    }`}
+                    className={`flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${selectedMethod === 'netbanking'
+                      ? 'bg-[#F5F1FF] border-[#6D3DF5] text-[#6D3DF5] ring-2 ring-[#6D3DF5]/20 shadow-sm'
+                      : 'bg-white border-[#E7E6F5] text-[#69738C] hover:border-[#6D3DF5]/40 hover:text-[#15192B]'
+                      }`}
                   >
                     <Building2 className="w-5 h-5 mb-1 text-[#6D3DF5]" />
                     <span>Net Banking</span>

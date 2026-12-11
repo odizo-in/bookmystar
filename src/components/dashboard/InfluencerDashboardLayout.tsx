@@ -100,7 +100,7 @@ export const InfluencerDashboardLayout: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col lg:flex-row font-sans selection:bg-brand-500 selection:text-white">
 
       {/* 1. Left Sidebar for Influencer Portal (Pure White Sidebar) */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-white text-slate-900 border-r border-slate-200/90 flex flex-col justify-between transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+      <aside className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-72 md:w-72 bg-white text-slate-900 border-r border-slate-200/90 flex flex-col justify-between overflow-y-auto transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}>
 
         {/* Top: Logo & Creator Identity */}
@@ -330,7 +330,7 @@ export const InfluencerDashboardLayout: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 self-end sm:self-center flex-wrap">
+            <div className="flex items-center justify-end gap-2 sm:gap-2.5 w-full sm:w-auto sm:self-center flex-wrap">
               <button
                 onClick={() => navigate('/influencer/bookings')}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition-all cursor-pointer"
@@ -356,7 +356,7 @@ export const InfluencerDashboardLayout: React.FC = () => {
         )}
 
         {/* Dynamic Views */}
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {currentPath === '/influencer/profile' && <InfluencerContentProfile />}
           {currentPath === '/influencer/availability' && <InfluencerPricingSchedule />}
           {currentPath === '/influencer/bookings' && <InfluencerBookings />}

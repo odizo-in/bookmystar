@@ -69,7 +69,7 @@ export const UserDashboardLayout: React.FC = () => {
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col lg:flex-row font-sans selection:bg-brand-500 selection:text-white">
 
       {/* 1. Left Sidebar for Fan Portal */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-200/90 flex flex-col justify-between transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+      <aside className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-72 md:w-72 bg-white border-r border-slate-200/90 flex flex-col justify-between overflow-y-auto transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}>
 
         {/* Top: Logo & User Identity */}
@@ -273,7 +273,7 @@ export const UserDashboardLayout: React.FC = () => {
         </header>
 
         {/* Dynamic User Views */}
-        <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {currentPath.startsWith('/fan/creators/') && selectedInfluencerId && (
             <InfluencerDetailView />
           )}

@@ -54,10 +54,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ booking, onClose }) 
     >
       <div
         id="printable-invoice-content"
-        className="relative w-full max-w-2xl rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-2xl ring-1 ring-slate-900/10 overflow-hidden p-8"
+        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-2xl ring-1 ring-slate-900/10 p-4 sm:p-6 md:p-8"
       >
         {/* Header Controls (Hidden during print) */}
-        <div className="flex items-center justify-between pb-6 border-b border-slate-200 no-print">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 md:pb-6 border-b border-slate-200 no-print">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 via-orange-500 to-brand-600 flex items-center justify-center text-white shadow-sm">
               <ShieldCheck className="w-4 h-4 fill-white" />

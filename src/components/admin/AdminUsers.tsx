@@ -102,8 +102,8 @@ export const AdminUsers: React.FC = () => {
 
                     <td className="py-3.5 px-4 text-center">
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${user.status === 'active'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}>
                         {user.status}
                       </span>
@@ -168,7 +168,7 @@ export const AdminUsers: React.FC = () => {
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-[10px] text-slate-500 block">Total Lifetime Spent</span>
                 <span className="text-lg font-extrabold text-emerald-600">₹{selectedUser.totalSpent}</span>
