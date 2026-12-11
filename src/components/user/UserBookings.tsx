@@ -97,7 +97,7 @@ export const UserBookings: React.FC = () => {
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`capitalize px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === tab
+            className={`capitalize whitespace-nowrap shrink-0 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === tab
               ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-md shadow-brand-500/25'
               : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200/90 shadow-2xs'
               }`}
@@ -144,7 +144,7 @@ export const UserBookings: React.FC = () => {
                     className="w-12 h-12 rounded-2xl object-cover ring-2 ring-brand-500/30 shadow-xs"
                   />
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-bold text-slate-900">{booking.influencerName}</h3>
                       {getStatusBadge(booking.bookingStatus)}
                     </div>
@@ -218,11 +218,11 @@ export const UserBookings: React.FC = () => {
               )}
 
               {/* Action Buttons Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => setSelectedInvoiceBooking(booking)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 border border-slate-200 font-semibold transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 border border-slate-200 font-semibold transition-colors cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-slate-500" />
                     <span>View Invoice / Tax Receipt</span>
@@ -231,7 +231,7 @@ export const UserBookings: React.FC = () => {
                   {(booking.bookingStatus === 'upcoming' || booking.bookingStatus === 'pending') && (
                     <button
                       onClick={() => cancelBooking(booking.id, 'Cancelled by user before session')}
-                      className="px-3 py-1.5 rounded-lg hover:bg-rose-50 text-xs text-rose-600 font-semibold border border-rose-200 transition-colors cursor-pointer"
+                      className="px-3 py-2 sm:py-1.5 rounded-lg hover:bg-rose-50 text-xs text-rose-600 font-semibold border border-rose-200 transition-colors cursor-pointer"
                     >
                       Cancel Booking
                     </button>
@@ -240,7 +240,7 @@ export const UserBookings: React.FC = () => {
 
                 {/* If Pending Approval */}
                 {booking.bookingStatus === 'pending' && (
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-700 bg-amber-50 px-3.5 py-1.5 rounded-xl border border-amber-200">
+                  <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-bold text-amber-700 bg-amber-50 px-3.5 py-2 sm:py-1.5 rounded-xl border border-amber-200">
                     <Clock className="w-3.5 h-3.5 text-amber-600 animate-spin" />
                     <span>Waiting for Creator Confirmation</span>
                   </div>
@@ -250,7 +250,7 @@ export const UserBookings: React.FC = () => {
                 {(booking.bookingStatus === 'accepted' || booking.bookingStatus === 'upcoming') && (
                   <button
                     onClick={() => startCall(booking, false)}
-                    className="flex items-center gap-2 py-2 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-xs shadow-md shadow-emerald-600/25 transition-all transform hover:scale-105 cursor-pointer"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 py-2.5 sm:py-2 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-xs shadow-md shadow-emerald-600/25 transition-all transform hover:scale-105 cursor-pointer"
                   >
                     <Radio className="w-3.5 h-3.5 animate-pulse" />
                     <span>Join Live Call Room</span>
@@ -264,7 +264,7 @@ export const UserBookings: React.FC = () => {
                       setActiveView('influencer-detail');
                       navigate(`/fan/creators/${booking.influencerId}`);
                     }}
-                    className="flex items-center gap-1.5 py-1.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 py-2 sm:py-1.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <span>Book Again</span>
                     <ArrowRight className="w-3.5 h-3.5" />

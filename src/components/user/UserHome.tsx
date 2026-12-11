@@ -208,8 +208,8 @@ export const UserHome: React.FC = () => {
             )}
           </div>
 
-          {/* Secondary Controls (Call Type, Price Slider, Verified) - Fixed Single Horizontal Row */}
-          <div className="flex items-center gap-2.5 flex-nowrap overflow-x-auto pb-1 xl:pb-0 scrollbar-none shrink-0">
+          {/* Secondary Controls (Call Type, Price Slider, Verified) - Wraps cleanly on mobile, single row on desktop */}
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 md:gap-2.5 md:overflow-x-auto pb-1 xl:pb-0 scrollbar-none shrink-0">
             {/* Call Type Pill Switcher */}
             <div className="flex items-center bg-[#F8F9FC] p-1 rounded-xl border border-slate-200 text-xs shrink-0 h-10">
               <button

@@ -257,7 +257,7 @@ export const AdminDashboardLayout: React.FC = () => {
         </header>
 
         {/* Dynamic Views */}
-        <main className="flex-1 p-3.5 sm:p-5 md:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {currentPath === '/admin/users' && <AdminUsers />}
           {currentPath === '/admin/creators' && <AdminInfluencers />}
           {currentPath === '/admin/bookings' && <AdminBookings />}
@@ -274,6 +274,50 @@ export const AdminDashboardLayout: React.FC = () => {
         </main>
 
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Admin mobile navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_-4px_rgba(15,23,42,0.08)] pb-safe"
+      >
+        <div className="grid grid-cols-5 h-16 px-1">
+          {[
+            { path: '/admin/dashboard', id: 'overview', label: 'Overview', icon: LayoutDashboard },
+            { path: '/admin/users', id: 'users', label: 'Users', icon: Users },
+            { path: '/admin/creators', id: 'influencers', label: 'Creators', icon: ShieldCheck },
+            { path: '/admin/bookings', id: 'bookings', label: 'Bookings', icon: Calendar },
+          ].map(item => {
+            const Icon = item.icon;
+            const isActive = currentPath === item.path;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  navigate(item.path);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${isActive ? 'text-amber-600' : 'text-slate-500 hover:text-slate-900'}`}
+              >
+                <div className={`px-2.5 py-1 rounded-full transition-colors ${isActive ? 'bg-amber-50' : ''}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+                <span className={`text-[10px] leading-none ${isActive ? 'font-extrabold' : 'font-semibold'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl text-slate-500 hover:text-slate-900 transition-colors"
+          >
+            <div className="px-2.5 py-1 rounded-full">
+              <Menu className="w-4 h-4" />
+            </div>
+            <span className="text-[10px] leading-none font-semibold">More</span>
+          </button>
+        </div>
+      </nav>
 
     </div>
   );

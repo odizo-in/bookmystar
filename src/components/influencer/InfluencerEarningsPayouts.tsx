@@ -272,8 +272,39 @@ export const InfluencerEarningsPayouts: React.FC = () => {
             No withdrawal requests made yet. When your balance reaches ₹{settings.minPayoutAmount}, click "Request Payout".
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile Card View (< 768px) */}
+            <div className="md:hidden space-y-3">
+              {creatorPayouts.map(p => (
+                <div key={p.id} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-bold text-brand-600">{p.payoutRef}</div>
+                      <div className="text-[11px] text-slate-500">{p.requestedAt}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-black text-slate-900 text-sm">₹{p.amount.toLocaleString('en-IN')}</div>
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase mt-0.5 ${p.status === 'paid'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : p.status === 'rejected'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}>
+                        {p.status}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-600 font-medium break-words">{p.destination}</div>
+                  <div className="pt-1.5 border-t border-slate-200/70 font-mono text-[11px] text-slate-500 break-all">
+                    {p.utrRef ? `UTR: ${p.utrRef}` : 'Processing via RazorpayX...'}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400 font-bold">
                   <th className="py-3 px-3">Reference ID</th>
@@ -311,6 +342,7 @@ export const InfluencerEarningsPayouts: React.FC = () => {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

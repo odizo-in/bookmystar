@@ -975,8 +975,51 @@ export const UserProfileSettings: React.FC = () => {
                     No transactions found matching your criteria.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
-                    <table className="w-full text-left text-xs">
+                  <>
+                    {/* Mobile Card View (< 768px) */}
+                    <div className="md:hidden space-y-3">
+                      {filteredTransactions.map(t => (
+                        <div key={t.id} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">{t.influencerName}</div>
+                              <div className="text-[11px] text-slate-500 font-medium">{t.paidAt || t.scheduledDate}</div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-black text-slate-900">₹{t.amount}</div>
+                              <div className="mt-0.5">
+                                {t.paymentStatus === 'success' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 uppercase">Success</span>
+                                )}
+                                {t.paymentStatus === 'pending' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 uppercase">In Escrow</span>
+                                )}
+                                {t.paymentStatus === 'refunded' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 uppercase">Refunded</span>
+                                )}
+                                {t.paymentStatus === 'failed' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80 uppercase">Failed</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[11px]">
+                            <span className="font-mono text-brand-600 font-bold">{t.bookingRef} • <span className="uppercase text-slate-500">{t.paymentMethod}</span></span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInvoiceBooking(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:text-brand-600 text-slate-700 font-bold transition-colors cursor-pointer"
+                            >
+                              Invoice
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table View (>= 768px) */}
+                    <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200/80">
+                      <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold border-b border-slate-200">
                         <tr>
                           <th className="py-3 px-4">Date & Time</th>
@@ -1047,6 +1090,7 @@ export const UserProfileSettings: React.FC = () => {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
 
               </div>

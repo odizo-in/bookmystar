@@ -273,7 +273,7 @@ export const UserDashboardLayout: React.FC = () => {
         </header>
 
         {/* Dynamic User Views */}
-        <main className="flex-1 p-3.5 sm:p-5 md:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-hidden">
           {currentPath.startsWith('/fan/creators/') && selectedInfluencerId && (
             <InfluencerDetailView />
           )}
@@ -286,6 +286,42 @@ export const UserDashboardLayout: React.FC = () => {
         </main>
 
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_-4px_rgba(15,23,42,0.08)] pb-safe"
+      >
+        <div className="grid grid-cols-4 h-16 px-1">
+          {[
+            { path: '/fan/dashboard', id: 'explore', label: 'Explore', icon: Compass },
+            { path: '/fan/bookings', id: 'bookings', label: 'Bookings', icon: Calendar },
+            { path: '/fan/profile', id: 'settings', label: 'Profile', icon: User },
+            { path: '/fan/grievances', id: 'grievances', label: 'Help', icon: LifeBuoy },
+          ].map(item => {
+            const Icon = item.icon;
+            const isActive = (currentPath === item.path) || (item.id === 'explore' && currentPath.startsWith('/fan/creators/'));
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  navigate(item.path);
+                  if (item.id === 'explore') setSelectedInfluencerId(null);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${isActive ? 'text-brand-600' : 'text-slate-500 hover:text-slate-900'}`}
+              >
+                <div className={`px-3 py-1 rounded-full transition-colors ${isActive ? 'bg-brand-50' : ''}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+                <span className={`text-[10px] leading-none ${isActive ? 'font-extrabold' : 'font-semibold'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
     </div>
   );

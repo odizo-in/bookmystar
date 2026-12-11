@@ -386,7 +386,7 @@ export const InfluencerBookings: React.FC = () => {
 
                   {/* Accepted or Upcoming Call Actions */}
                   {(b.bookingStatus === 'accepted' || b.bookingStatus === 'upcoming') && (
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
                       {isCardIncoming ? (
                         <>
                           <button
